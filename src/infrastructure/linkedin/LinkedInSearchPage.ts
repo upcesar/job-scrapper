@@ -1,4 +1,5 @@
 import type { Page } from "playwright";
+import type { Logger } from "../../application/Logger.js";
 import type { SearchPage } from "../../application/SearchPage.js";
 import type { Post } from "../../domain/Post.js";
 import type { SearchQuery } from "../../domain/SearchQuery.js";
@@ -11,15 +12,30 @@ const MAX_SCROLLS = 10;
 const SCROLL_PAUSE_MS = 2500;
 const FIRST_RESULTS_TIMEOUT_MS = 15_000;
 
+export interface LinkedInSearchPageOptions {
+  /** True when a visible window lets the user sign in; headless runs fail fast instead. */
+  waitForLogin: boolean;
+}
+
 export class LinkedInSearchPage implements SearchPage {
-  constructor(private readonly page: Page) {}
+  constructor(
+    private readonly page: Page,
+    private readonly logger: Logger,
+    private readonly options: LinkedInSearchPageOptions,
+  ) {}
 
   async open(query: SearchQuery): Promise<void> {
-    await this.page.goto(linkedInSearchUrl(query), { waitUntil: "domcontentloaded" });
+    const url = linkedInSearchUrl(query);
+    this.logger.info("Opening search", { url });
+    await this.page.goto(url, { waitUntil: "domcontentloaded" });
 
     if (this.page.url().includes("/login") || this.page.url().includes("/authwall")) {
-      console.log("Not signed in — log in to LinkedIn in the opened browser window...");
+      if (!this.options.waitForLogin) {
+        throw new Error("Not signed in to LinkedIn. Run `npm start -- --headed` once and sign in in the browser window.");
+      }
+      this.logger.warn("Not signed in — log in to LinkedIn in the opened browser window. Waiting...");
       await this.page.waitForURL("**/search/results/**", { timeout: 0 });
+      this.logger.info("Signed in");
     }
   }
 
@@ -28,14 +44,17 @@ export class LinkedInSearchPage implements SearchPage {
     try {
       await boxes.first().waitFor({ timeout: FIRST_RESULTS_TIMEOUT_MS });
     } catch {
-      return []; // No results for this search.
+      this.logger.warn("No posts appeared on the results page", { timeoutMs: FIRST_RESULTS_TIMEOUT_MS });
+      return [];
     }
 
     // LinkedIn may drop boxes that scroll out of view, so read after every scroll and merge by id.
     const seen = new Map<string, RawPostBox>();
     for (let scroll = 0; scroll <= MAX_SCROLLS; scroll++) {
       const sizeBefore = seen.size;
-      for (const box of await boxes.evaluateAll(readBoxes)) seen.set(box.componentKey, box);
+      const visible = await boxes.evaluateAll(readBoxes);
+      for (const box of visible) seen.set(box.componentKey, box);
+      this.logger.debug("Read post boxes", { scroll, visible: visible.length, new: seen.size - sizeBefore, total: seen.size });
       if (scroll > 0 && seen.size === sizeBefore) break;
 
       // Results scroll inside an inner container, not the window, so bring the last box into view.
@@ -45,7 +64,9 @@ export class LinkedInSearchPage implements SearchPage {
     }
 
     const now = new Date();
-    return [...seen.values()].map((box) => parsePostBox(box, now)).filter((post) => post !== null);
+    const posts = [...seen.values()].map((box) => parsePostBox(box, now)).filter((post) => post !== null);
+    this.logger.info("Collected posts", { boxes: seen.size, posts: posts.length, skippedWithoutText: seen.size - posts.length });
+    return posts;
   }
 }
 

@@ -1,4 +1,5 @@
 import { SearchQuery } from "../domain/SearchQuery.js";
+import type { Logger } from "./Logger.js";
 import type { PostRepository } from "./PostRepository.js";
 import type { SearchPage } from "./SearchPage.js";
 
@@ -13,6 +14,7 @@ export class CapturePosts {
   constructor(
     private readonly searchPage: SearchPage,
     private readonly posts: PostRepository,
+    private readonly logger: Logger,
   ) {}
 
   async execute(keywords: string): Promise<CaptureSummary> {
@@ -21,7 +23,12 @@ export class CapturePosts {
 
     let saved = 0;
     for (const post of found) {
-      if ((await this.posts.save(post)) === "saved") saved++;
+      const result = await this.posts.save(post);
+      if (result === "saved") saved++;
+      this.logger.debug(result === "saved" ? "Saved post" : "Duplicate post", {
+        externalId: post.externalId,
+        author: post.authorName,
+      });
     }
     return { found: found.length, saved, duplicates: found.length - saved };
   }

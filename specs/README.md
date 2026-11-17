@@ -32,3 +32,5 @@ specs/
 | 001 | [Open LinkedIn search](001-open-linkedin-search/spec.md) | Implemented |
 | 002 | [Store captured posts](002-store-captured-posts/spec.md) | Implemented |
 | 003 | [Capture posts from the search page](003-capture-posts/spec.md) | Implemented |
+| 004 | [Console logging and headless mode](004-observability-headless/spec.md) | Implemented |
+| 005 | [Near-duplicate posts](005-near-duplicates/spec.md) | Implemented |

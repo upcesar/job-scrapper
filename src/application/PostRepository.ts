@@ -8,4 +8,6 @@ export interface PostRepository {
   search(keywords: string): Promise<Post[]>;
   /** Every stored post, newest first. */
   findAll(): Promise<Post[]>;
+  /** Deletes later copies of the same post, keeping the earliest. Returns the removed posts. */
+  removeNearDuplicates(): Promise<Post[]>;
 }

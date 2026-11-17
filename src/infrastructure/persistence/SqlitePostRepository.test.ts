@@ -104,3 +104,39 @@ test("findAll returns every stored post, newest first", async () => {
 test("findAll on an empty database returns nothing", async () => {
   assert.deepEqual(await new SqlitePostRepository(":memory:").findAll(), []);
 });
+
+// Reworded copy: differs inside the first 200 characters, so only the near-duplicate check catches it.
+const rewordedJobText = jobText.replace("12 month contract", "long term contract");
+
+test("a reworded copy is a duplicate", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(dotnet);
+
+  const copy = Post.create({ source: "linkedin", externalId: "urn:3", body: rewordedJobText });
+
+  assert.equal(await repo.save(copy), "duplicate");
+  assert.deepEqual((await repo.findAll()).map((p) => p.externalId), ["urn:1"]);
+});
+
+test("removeNearDuplicates keeps the earliest post and removes later copies everywhere", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(dotnet);
+  await repo.save(Post.create({ source: "linkedin", externalId: "urn:9", body: "Senior Rust engineer, onsite" }));
+  // Simulate a copy stored before the near-duplicate check existed, by skipping the check in save().
+  (repo as unknown as { insert(post: Post): void }).insert(
+    Post.create({ source: "linkedin", externalId: "urn:3", body: rewordedJobText }),
+  );
+
+  const removed = await repo.removeNearDuplicates();
+
+  assert.deepEqual(removed.map((p) => p.externalId), ["urn:3"]);
+  assert.deepEqual((await repo.findAll()).map((p) => p.externalId).sort(), ["urn:1", "urn:9"]);
+  assert.deepEqual((await repo.search("freelance")).map((p) => p.externalId), ["urn:1"]);
+});
+
+test("removeNearDuplicates removes nothing when there are no copies", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(dotnet);
+
+  assert.deepEqual(await repo.removeNearDuplicates(), []);
+});

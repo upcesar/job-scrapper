@@ -1,6 +1,6 @@
 # job-scrapper
 
-A small TypeScript tool that opens a LinkedIn **content (posts) search** for a set of keywords in a real, visible Chromium window driven by [Playwright](https://playwright.dev). It scrolls through the results, extracts each post (author, headline, text, date, counts, links) and saves new ones to a local SQLite database, skipping duplicates.
+A small TypeScript tool that opens a LinkedIn **content (posts) search** for a set of keywords in a headless Chromium browser driven by [Playwright](https://playwright.dev). It scrolls through the results, extracts each post (author, headline, text, date, counts, links) and saves new ones to a local SQLite database, skipping duplicates.
 
 ## Quick start
 
@@ -12,11 +12,33 @@ npx playwright install chromium   # one-time browser download
 npm start                         # searches for ".NET contracts"
 npm start -- "react remote"       # custom keywords
 npm start -- --saved-data         # list every saved post (no browser)
+npm start -- --headed             # visible window, needed to sign in
+npm start -- --remove-duplicates  # delete stored copies of the same post, keeping the earliest
 ```
 
-On the first run LinkedIn will ask you to sign in. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later runs stay signed in.
+**First run:** sign in with `npm start -- --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
-Each run scrolls up to 10 times (about 2.5 s apart), prints how many posts were found, saved and skipped as duplicates, then closes the browser. Posts are stored in `data/posts.db`.
+Each run scrolls up to 10 times (about 2.5 s apart), logs how many posts were found, saved and skipped as duplicates, then closes the browser. Posts are stored in `data/posts.db`.
+
+A post counts as a duplicate, and is not stored, when it has the same LinkedIn id as a stored post, the same opening text, or at least 80% of its wording in common with one (reworded reposts and reshares). See [spec 005](specs/005-near-duplicates/spec.md).
+
+## Logging
+
+Every step is logged to **stderr** as one line: time, level, scope and `key=value` fields. Program output, such as the `--saved-data` listing, stays on stdout, so `npm start -- --saved-data > posts.txt` writes only posts.
+
+```
+2026-11-17T21:19:29.384Z INFO  [linkedin] Collected posts boxes=18 posts=18 skippedWithoutText=0
+2026-11-17T21:19:29.402Z INFO  [main] Capture finished found=18 saved=1 duplicates=17 durationMs=13893
+```
+
+Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. `debug` adds per-scroll counts, per-post saved/duplicate lines and error stack traces.
+
+```powershell
+$env:LOG_LEVEL = "debug"; npm start     # PowerShell
+LOG_LEVEL=debug npm start               # bash
+```
+
+A failed run logs the error and exits with code 1.
 
 ## Scripts
 
@@ -36,18 +58,22 @@ src/
   domain/
     SearchQuery.ts                 Validated search keywords (rejects empty input)
     Post.ts                        Validated captured post + duplicate fingerprint
+    nearDuplicate.ts               Detects reworded copies and reshares (phrase overlap)
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new ones
     SearchPage.ts                  Port: a job board search page that yields posts
     PostRepository.ts              Port: where captured posts are stored
+    Logger.ts                      Port: where the app reports what it is doing
   infrastructure/                  One folder per external concern
-    browser/browser.ts             Launches Chromium with a persistent profile
+    browser/browser.ts             Launches Chromium (headless or headed) with a persistent profile
     linkedin/                      Everything LinkedIn-specific
       LinkedInSearchPage.ts        Playwright implementation of SearchPage: login wall, scrolling, reading post boxes
       linkedInPostBox.ts           Parses a raw post box into a Post (time, counts, links)
       linkedInSearchUrl.ts         Builds the LinkedIn search URL
+    logging/
+      ConsoleLogger.ts             Levelled key=value logs on stderr (LOG_LEVEL)
     persistence/
-      SqlitePostRepository.ts      SQLite implementation of PostRepository (FTS5 search, list all)
+      SqlitePostRepository.ts      SQLite implementation of PostRepository (FTS5 search, list all, duplicate cleanup)
 ```
 
 ## Notes

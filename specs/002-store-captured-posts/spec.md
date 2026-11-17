@@ -34,4 +34,4 @@ Relational store (SQLite, built-in `node:sqlite`) with FTS5 for keyword search. 
 - Post status tracking (new, applied, ignored)
 
 ## Open questions
-- [NEEDS CLARIFICATION] Is 200 characters the right dedup window? It may need tuning against real data.
+- Resolved in [005](../005-near-duplicates/spec.md): the 200-character check missed reworded copies on real data, so a phrase-overlap check was added alongside it.

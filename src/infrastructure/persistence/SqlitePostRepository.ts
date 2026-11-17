@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { PostRepository, SaveResult } from "../../application/PostRepository.js";
 import { Post } from "../../domain/Post.js";
+import { isNearDuplicate } from "../../domain/nearDuplicate.js";
 
 interface PostRow {
   source: string;
@@ -51,43 +52,72 @@ export class SqlitePostRepository implements PostRepository {
   async save(post: Post): Promise<SaveResult> {
     this.db.exec("BEGIN");
     try {
-      const result = this.db
-        .prepare(
-          `INSERT OR IGNORE INTO posts
-            (source, external_id, content_hash, author_name, author_url, author_headline, post_url,
-             body, posted_at, captured_at, reactions, comments, reposts)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          post.source,
-          post.externalId,
-          post.contentHash,
-          post.authorName,
-          post.authorUrl,
-          post.authorHeadline,
-          post.postUrl,
-          post.body,
-          post.postedAt?.toISOString() ?? null,
-          new Date().toISOString(),
-          post.reactions,
-          post.comments,
-          post.reposts,
-        );
-
-      if (result.changes === 0) {
-        this.db.exec("ROLLBACK");
-        return "duplicate";
-      }
-
-      this.db
-        .prepare("INSERT INTO posts_fts (rowid, body, author_name) VALUES (?, ?, ?)")
-        .run(result.lastInsertRowid, post.body, post.authorName ?? "");
-      this.db.exec("COMMIT");
-      return "saved";
+      const bodies = this.db.prepare("SELECT body FROM posts").all() as unknown as { body: string }[];
+      const saved = !bodies.some((row) => isNearDuplicate(row.body, post.body)) && this.insert(post);
+      this.db.exec(saved ? "COMMIT" : "ROLLBACK");
+      return saved ? "saved" : "duplicate";
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  /** Keeps the earliest post of each group of near-duplicates and deletes the rest. */
+  async removeNearDuplicates(): Promise<Post[]> {
+    const rows = this.db.prepare("SELECT * FROM posts ORDER BY id").all() as unknown as (PostRow & { id: number })[];
+    const kept: string[] = [];
+    const removed: Post[] = [];
+
+    this.db.exec("BEGIN");
+    try {
+      for (const row of rows) {
+        if (kept.some((body) => isNearDuplicate(body, row.body))) {
+          this.db.prepare("DELETE FROM posts WHERE id = ?").run(row.id);
+          this.db.prepare("DELETE FROM posts_fts WHERE rowid = ?").run(row.id);
+          removed.push(toPost(row));
+        } else {
+          kept.push(row.body);
+        }
+      }
+      this.db.exec("COMMIT");
+      return removed;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /** Inserts unless the id or opening text is already stored (spec 002). Returns whether a row was added. */
+  private insert(post: Post): boolean {
+    const result = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO posts
+          (source, external_id, content_hash, author_name, author_url, author_headline, post_url,
+           body, posted_at, captured_at, reactions, comments, reposts)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        post.source,
+        post.externalId,
+        post.contentHash,
+        post.authorName,
+        post.authorUrl,
+        post.authorHeadline,
+        post.postUrl,
+        post.body,
+        post.postedAt?.toISOString() ?? null,
+        new Date().toISOString(),
+        post.reactions,
+        post.comments,
+        post.reposts,
+      );
+
+    if (result.changes === 0) return false;
+
+    this.db
+      .prepare("INSERT INTO posts_fts (rowid, body, author_name) VALUES (?, ?, ?)")
+      .run(result.lastInsertRowid, post.body, post.authorName ?? "");
+    return true;
   }
 
   async search(keywords: string): Promise<Post[]> {

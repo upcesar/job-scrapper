@@ -19,7 +19,7 @@ Job leads are often posted as LinkedIn posts. Starting from a reliable, signed-i
 ## Requirements
 - **FR-1:** Keywords are trimmed. Empty or whitespace-only keywords are rejected with an error.
 - **FR-2:** The search URL is `https://www.linkedin.com/search/results/content/` with `keywords` and `origin=SWITCH_SEARCH_VERTICAL` parameters.
-- **FR-3:** The browser runs headed with a persistent profile in `.browser-profile/`.
+- **FR-3:** The browser runs with a persistent profile in `.browser-profile/`. ~~Headed~~ Headless by default since [004](../004-observability-headless/spec.md). `--headed` opens a window for signing in.
 - **FR-4:** The app never handles credentials. Sign-in is manual.
 
 ## Acceptance criteria
@@ -31,7 +31,7 @@ Job leads are often posted as LinkedIn posts. Starting from a reliable, signed-i
 ## Out of scope
 - Extracting or storing results
 - Job boards other than LinkedIn
-- Headless mode
+- ~~Headless mode~~ Added in [004](../004-observability-headless/spec.md)
 
 ## Open questions
 - Resolved in [003](../003-capture-posts/spec.md): author, headline, text, links, date and counts.
