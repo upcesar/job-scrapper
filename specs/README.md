@@ -1,0 +1,34 @@
+# Specs
+
+This project uses spec-driven development: the spec is written and agreed on **before** the code, and code changes trace back to a spec.
+
+## Layout
+
+```
+specs/
+  constitution.md        Project principles every spec and plan must respect
+  _templates/            Copy these when starting a feature
+    spec.md              WHAT and WHY (no implementation details)
+    plan.md              HOW (design, layers, files touched)
+    tasks.md             Ordered, checkable steps
+  NNN-feature-name/      One folder per feature
+    spec.md
+    plan.md
+    tasks.md
+```
+
+## Workflow
+
+1. **Spec**: copy `_templates/spec.md` to `specs/NNN-feature-name/spec.md`. Describe behavior, scenarios and acceptance criteria. Resolve every `[NEEDS CLARIFICATION]` marker.
+2. **Plan**: write `plan.md`. Check it against `constitution.md`. Say which layers and files change.
+3. **Tasks**: break the plan into small tasks in `tasks.md`. Put the test before the code where practical.
+4. **Implement**: work through the tasks and tick them off. If the code has to diverge from the spec, update the spec first.
+5. **Verify**: `npm test` and `npm run typecheck` pass, and each acceptance criterion is met.
+
+## Index
+
+| #   | Feature                                           | Status      |
+| --- | ------------------------------------------------- | ----------- |
+| 001 | [Open LinkedIn search](001-open-linkedin-search/spec.md) | Implemented |
+| 002 | [Store captured posts](002-store-captured-posts/spec.md) | Implemented |
+| 003 | [Capture posts from the search page](003-capture-posts/spec.md) | Implemented |

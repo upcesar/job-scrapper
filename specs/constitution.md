@@ -1,0 +1,12 @@
+# Constitution
+
+Rules that every spec, plan and change must follow. Change them only on purpose, and record why.
+
+1. **Layered architecture.** `domain` has no dependencies. `application` depends only on `domain`, and defines ports (interfaces). `infrastructure` implements those ports and holds all Playwright and site-specific code. `main.ts` is the only composition root. Inside `infrastructure`, each external concern has its own folder (`linkedin/`, `persistence/`, `browser/`) and folders do not import from each other.
+2. **Ports first.** A new job board or data source is a new `infrastructure` implementation of an `application` port. It does not change use cases.
+3. **Test the logic.** Pure logic (URL building, validation, parsing) is unit tested with `node:test`. Browser-driven code is kept thin so it needs little testing.
+4. **Validate at the boundary.** Domain types reject invalid input when they are created (e.g. `SearchQuery.create`).
+5. **Human in the loop for auth.** The tool never stores or types credentials. The user signs in manually and the session lives in `.browser-profile/`.
+6. **Private data stays local.** `.browser-profile/` and any scraped results are git-ignored.
+7. **Respect the target sites.** Keep request volume low and human-paced. No evasion of rate limits or access controls.
+8. **Strict TypeScript, ESM.** `npm run typecheck` and `npm test` must pass before a task is done.
