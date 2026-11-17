@@ -14,7 +14,12 @@ function fakeLogger() {
   return { logger, entries };
 }
 
-const post = (externalId: string) => Post.create({ source: "linkedin", externalId, body: `Job ${externalId}` });
+/** A post the job-offer rule accepts (spec 006). */
+const post = (externalId: string) =>
+  Post.create({ source: "linkedin", externalId, body: `Hiring: .NET developer ${externalId}. Location: Remote.` });
+/** A post the job-offer rule rejects. */
+const article = (externalId: string) =>
+  Post.create({ source: "linkedin", externalId, body: `Read every contract clause before signing (${externalId}).` });
 
 function fakeSearchPage(posts: Post[]) {
   const opened: SearchQuery[] = [];
@@ -49,7 +54,10 @@ function fakeRepository(): PostRepository & { saved: Post[] } {
       return [];
     },
     async reclassify() {
-      return { total: saved.length, jobOffers: 0 };
+      return { total: saved.length, jobOffers: saved.length };
+    },
+    async removeNonJobOffers() {
+      return [];
     },
   };
 }
@@ -62,7 +70,7 @@ test("opens the search with a validated query and saves the collected posts", as
 
   assert.equal(opened[0]?.keywords, "react remote");
   assert.deepEqual(repo.saved.map((p) => p.externalId), ["a", "b"]);
-  assert.deepEqual(summary, { found: 2, saved: 2, duplicates: 0, savedJobOffers: 0 });
+  assert.deepEqual(summary, { found: 2, notJobOffers: 0, saved: 2, duplicates: 0 });
 });
 
 test("counts posts the repository already has as duplicates", async () => {
@@ -71,7 +79,7 @@ test("counts posts the repository already has as duplicates", async () => {
 
   const summary = await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, fakeLogger().logger).execute("react");
 
-  assert.deepEqual(summary, { found: 2, saved: 1, duplicates: 1, savedJobOffers: 0 });
+  assert.deepEqual(summary, { found: 2, notJobOffers: 0, saved: 1, duplicates: 1 });
 });
 
 test("does not open the page when keywords are empty", async () => {
@@ -97,10 +105,24 @@ test("logs each post's result at debug level", async () => {
   );
 });
 
-test("counts saved posts that are job offers", async () => {
-  const offer = Post.create({ source: "linkedin", externalId: "o", body: "Hiring: .NET dev. Location: Remote. C2C." });
+test("discards posts that are not job offers, without saving them", async () => {
+  const repo = fakeRepository();
 
-  const summary = await new CapturePosts(fakeSearchPage([offer, post("b")]).page, fakeRepository(), fakeLogger().logger).execute("react");
+  const summary = await new CapturePosts(fakeSearchPage([post("a"), article("x")]).page, repo, fakeLogger().logger).execute("react");
 
-  assert.equal(summary.savedJobOffers, 1);
+  assert.deepEqual(repo.saved.map((p) => p.externalId), ["a"]);
+  assert.deepEqual(summary, { found: 2, notJobOffers: 1, saved: 1, duplicates: 0 });
+});
+
+test("logs each discarded post with what is needed to spot a missed offer", async () => {
+  const { logger, entries } = fakeLogger();
+
+  await new CapturePosts(fakeSearchPage([article("x")]).page, fakeRepository(), logger).execute("react");
+
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]?.level, "debug");
+  assert.equal(entries[0]?.message, "Discarded post: not a job offer");
+  assert.equal(entries[0]?.fields?.externalId, "x");
+  assert.equal(entries[0]?.fields?.signals, "");
+  assert.equal(entries[0]?.fields?.preview, "Read every contract clause before signing (x).");
 });

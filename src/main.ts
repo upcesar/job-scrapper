@@ -18,14 +18,18 @@ try {
     const removed = await repository.removeNearDuplicates();
     for (const post of removed) logger.info("Removed duplicate", { externalId: post.externalId, author: post.authorName });
     logger.info("Duplicate cleanup finished", { removed: removed.length });
+  } else if (args.includes("--remove-non-job-offers")) {
+    const removed = await repository.removeNonJobOffers();
+    for (const post of removed) {
+      logger.info("Removed non-job-offer", { externalId: post.externalId, author: post.authorName, signals: post.jobOffer.signals.join(",") });
+    }
+    logger.info("Non-job-offer cleanup finished", { removed: removed.length });
   } else if (args.includes("--reclassify")) {
     logger.info("Reclassify finished", { ...(await repository.reclassify()) });
   } else if (args.includes("--saved-data")) {
-    const all = await repository.findAll();
-    const jobsOnly = args.includes("--jobs");
-    const posts = jobsOnly ? all.filter((post) => post.jobOffer.isJobOffer) : all;
-    logger.debug("Loaded saved posts", { count: posts.length, total: all.length, jobsOnly, db: DB_PATH });
-    printPosts(posts, jobsOnly ? "job offers" : "posts");
+    const posts = await repository.findAll();
+    logger.debug("Loaded saved posts", { count: posts.length, db: DB_PATH });
+    printPosts(posts);
   } else {
     await capture(repository);
   }
@@ -52,9 +56,9 @@ async function capture(repository: SqlitePostRepository): Promise<void> {
   }
 }
 
-function printPosts(posts: Post[], noun: string): void {
+function printPosts(posts: Post[]): void {
   if (posts.length === 0) {
-    console.log(`No ${noun} saved yet. Run \`npm start\` to capture some.`);
+    console.log("No job offers saved yet. Run `npm start` to capture some.");
     return;
   }
 
@@ -67,9 +71,8 @@ function printPosts(posts: Post[], noun: string): void {
     );
     if (post.authorUrl) console.log(`Author: ${post.authorUrl}`);
     if (post.postUrl) console.log(`Post:   ${post.postUrl}`);
-    const { isJobOffer, signals } = post.jobOffer;
-    console.log(`Job offer: ${isJobOffer ? "yes" : "no"}${signals.length ? ` (${signals.join(", ")})` : ""}`);
+    console.log(`Signals: ${post.jobOffer.signals.join(", ")}`);
     console.log(`\n${post.body}\n`);
   }
-  console.log(`${posts.length} saved ${noun}.`);
+  console.log(`${posts.length} saved job offers.`);
 }

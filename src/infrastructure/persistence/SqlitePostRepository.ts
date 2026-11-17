@@ -80,8 +80,7 @@ export class SqlitePostRepository implements PostRepository {
     try {
       for (const row of rows) {
         if (kept.some((body) => isNearDuplicate(body, row.body))) {
-          this.db.prepare("DELETE FROM posts WHERE id = ?").run(row.id);
-          this.db.prepare("DELETE FROM posts_fts WHERE rowid = ?").run(row.id);
+          this.delete(row.id);
           removed.push(toPost(row));
         } else {
           kept.push(row.body);
@@ -93,6 +92,33 @@ export class SqlitePostRepository implements PostRepository {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  /** Uses the current rule, not the stored flag, so no reclassify is needed after a rule change. */
+  async removeNonJobOffers(): Promise<Post[]> {
+    const rows = this.db.prepare("SELECT * FROM posts ORDER BY id").all() as unknown as (PostRow & { id: number })[];
+    const removed: Post[] = [];
+
+    this.db.exec("BEGIN");
+    try {
+      for (const row of rows) {
+        const post = toPost(row);
+        if (post.jobOffer.isJobOffer) continue;
+        this.delete(row.id);
+        removed.push(post);
+      }
+      this.db.exec("COMMIT");
+      return removed;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /** Removes a post and its keyword-search entry. */
+  private delete(id: number): void {
+    this.db.prepare("DELETE FROM posts WHERE id = ?").run(id);
+    this.db.prepare("DELETE FROM posts_fts WHERE rowid = ?").run(id);
   }
 
   /** Databases created before spec 006 get the job-offer columns, and their posts are classified once. */

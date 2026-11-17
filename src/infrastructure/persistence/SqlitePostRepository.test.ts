@@ -198,3 +198,22 @@ test("reclassify recomputes every post and reports the totals", async () => {
 
   assert.deepEqual(await repo.reclassify(), { total: 2, jobOffers: 1 });
 });
+
+test("removeNonJobOffers deletes posts the rule rejects, from posts and search", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(offer);
+  await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
+
+  const removed = await repo.removeNonJobOffers();
+
+  assert.deepEqual(removed.map((p) => p.externalId), ["urn:legal"]);
+  assert.deepEqual((await repo.findAll()).map((p) => p.externalId), ["urn:offer"]);
+  assert.deepEqual(await repo.search("clause"), []);
+});
+
+test("removeNonJobOffers keeps everything when all posts are offers", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(offer);
+
+  assert.deepEqual(await repo.removeNonJobOffers(), []);
+});

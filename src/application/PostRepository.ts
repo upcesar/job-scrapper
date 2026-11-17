@@ -17,4 +17,6 @@ export interface PostRepository {
   removeNearDuplicates(): Promise<Post[]>;
   /** Applies the current job-offer rule to every stored post (spec 006). */
   reclassify(): Promise<ReclassifySummary>;
+  /** Deletes stored posts that the current job-offer rule rejects (spec 007). Returns the removed posts. */
+  removeNonJobOffers(): Promise<Post[]>;
 }

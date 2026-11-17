@@ -5,13 +5,16 @@ import type { SearchPage } from "./SearchPage.js";
 
 export interface CaptureSummary {
   found: number;
+  /** Discarded before saving (spec 007). */
+  notJobOffers: number;
   saved: number;
   duplicates: number;
-  /** Saved posts that the job-offer rule accepts (spec 006). */
-  savedJobOffers: number;
 }
 
-/** Use case: search for the keywords and store every new post found. */
+/** Enough of a discarded post to notice a missed offer in the logs. */
+const PREVIEW_LENGTH = 120;
+
+/** Use case: search for the keywords and store every new job offer found. */
 export class CapturePosts {
   constructor(
     private readonly searchPage: SearchPage,
@@ -23,21 +26,28 @@ export class CapturePosts {
     await this.searchPage.open(SearchQuery.create(keywords));
     const found = await this.searchPage.collectPosts();
 
+    let notJobOffers = 0;
     let saved = 0;
-    let savedJobOffers = 0;
     for (const post of found) {
-      const result = await this.posts.save(post);
-      const { isJobOffer } = post.jobOffer;
-      if (result === "saved") {
-        saved++;
-        if (isJobOffer) savedJobOffers++;
+      const { isJobOffer, signals } = post.jobOffer;
+      if (!isJobOffer) {
+        notJobOffers++;
+        this.logger.debug("Discarded post: not a job offer", {
+          externalId: post.externalId,
+          author: post.authorName,
+          signals: signals.join(","),
+          preview: post.body.replace(/\s+/g, " ").slice(0, PREVIEW_LENGTH),
+        });
+        continue;
       }
+
+      const result = await this.posts.save(post);
+      if (result === "saved") saved++;
       this.logger.debug(result === "saved" ? "Saved post" : "Duplicate post", {
         externalId: post.externalId,
         author: post.authorName,
-        jobOffer: isJobOffer,
       });
     }
-    return { found: found.length, saved, duplicates: found.length - saved, savedJobOffers };
+    return { found: found.length, notJobOffers, saved, duplicates: found.length - notJobOffers - saved };
   }
 }

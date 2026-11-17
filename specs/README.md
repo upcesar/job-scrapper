@@ -35,3 +35,4 @@ specs/
 | 004 | [Console logging and headless mode](004-observability-headless/spec.md) | Implemented |
 | 005 | [Near-duplicate posts](005-near-duplicates/spec.md) | Implemented |
 | 006 | [Classify job offers](006-classify-job-offers/spec.md) | Implemented |
+| 007 | [Store only job offers](007-store-only-job-offers/spec.md) | Implemented |
