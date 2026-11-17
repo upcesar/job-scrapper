@@ -7,6 +7,8 @@ export interface CaptureSummary {
   found: number;
   saved: number;
   duplicates: number;
+  /** Saved posts that the job-offer rule accepts (spec 006). */
+  savedJobOffers: number;
 }
 
 /** Use case: search for the keywords and store every new post found. */
@@ -22,14 +24,20 @@ export class CapturePosts {
     const found = await this.searchPage.collectPosts();
 
     let saved = 0;
+    let savedJobOffers = 0;
     for (const post of found) {
       const result = await this.posts.save(post);
-      if (result === "saved") saved++;
+      const { isJobOffer } = post.jobOffer;
+      if (result === "saved") {
+        saved++;
+        if (isJobOffer) savedJobOffers++;
+      }
       this.logger.debug(result === "saved" ? "Saved post" : "Duplicate post", {
         externalId: post.externalId,
         author: post.authorName,
+        jobOffer: isJobOffer,
       });
     }
-    return { found: found.length, saved, duplicates: found.length - saved };
+    return { found: found.length, saved, duplicates: found.length - saved, savedJobOffers };
   }
 }

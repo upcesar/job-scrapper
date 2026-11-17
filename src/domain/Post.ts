@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { classifyPost, type JobOfferClassification } from "./classifyPost.js";
 
 /** How much of the normalized text identifies a post, so copies with an extra trailing line still match. */
 const FINGERPRINT_LENGTH = 200;
@@ -53,6 +54,11 @@ export class Post {
       props.comments ?? 0,
       props.reposts ?? 0,
     );
+  }
+
+  /** Whether the text offers a job, and the evidence found (spec 006). */
+  get jobOffer(): JobOfferClassification {
+    return classifyPost(this.body);
   }
 
   /** Hash of the start of the text, used to detect the same job posted twice. */

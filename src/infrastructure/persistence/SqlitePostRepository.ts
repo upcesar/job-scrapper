@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { PostRepository, SaveResult } from "../../application/PostRepository.js";
+import type { PostRepository, ReclassifySummary, SaveResult } from "../../application/PostRepository.js";
+import { classifyPost } from "../../domain/classifyPost.js";
 import { Post } from "../../domain/Post.js";
 import { isNearDuplicate } from "../../domain/nearDuplicate.js";
 
@@ -42,11 +43,14 @@ export class SqlitePostRepository implements PostRepository {
         reactions INTEGER NOT NULL DEFAULT 0,
         comments INTEGER NOT NULL DEFAULT 0,
         reposts INTEGER NOT NULL DEFAULT 0,
+        is_job_offer INTEGER NOT NULL DEFAULT 0,
+        job_signals TEXT NOT NULL DEFAULT '',
         UNIQUE (source, external_id),
         UNIQUE (content_hash)
       );
       CREATE VIRTUAL TABLE IF NOT EXISTS posts_fts USING fts5(body, author_name);
     `);
+    this.migrate();
   }
 
   async save(post: Post): Promise<SaveResult> {
@@ -60,6 +64,10 @@ export class SqlitePostRepository implements PostRepository {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  async reclassify(): Promise<ReclassifySummary> {
+    return this.classifyAll();
   }
 
   /** Keeps the earliest post of each group of near-duplicates and deletes the rest. */
@@ -87,14 +95,46 @@ export class SqlitePostRepository implements PostRepository {
     }
   }
 
+  /** Databases created before spec 006 get the job-offer columns, and their posts are classified once. */
+  private migrate(): void {
+    const columns = this.db.prepare("PRAGMA table_info(posts)").all() as unknown as { name: string }[];
+    if (columns.some((column) => column.name === "is_job_offer")) return;
+
+    this.db.exec(`
+      ALTER TABLE posts ADD COLUMN is_job_offer INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE posts ADD COLUMN job_signals TEXT NOT NULL DEFAULT '';
+    `);
+    this.classifyAll();
+  }
+
+  private classifyAll(): ReclassifySummary {
+    const rows = this.db.prepare("SELECT id, body FROM posts").all() as unknown as { id: number; body: string }[];
+    const update = this.db.prepare("UPDATE posts SET is_job_offer = ?, job_signals = ? WHERE id = ?");
+    let jobOffers = 0;
+
+    this.db.exec("BEGIN");
+    try {
+      for (const row of rows) {
+        const { isJobOffer, signals } = classifyPost(row.body);
+        if (isJobOffer) jobOffers++;
+        update.run(isJobOffer ? 1 : 0, signals.join(","), row.id);
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    return { total: rows.length, jobOffers };
+  }
+
   /** Inserts unless the id or opening text is already stored (spec 002). Returns whether a row was added. */
   private insert(post: Post): boolean {
     const result = this.db
       .prepare(
         `INSERT OR IGNORE INTO posts
           (source, external_id, content_hash, author_name, author_url, author_headline, post_url,
-           body, posted_at, captured_at, reactions, comments, reposts)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           body, posted_at, captured_at, reactions, comments, reposts, is_job_offer, job_signals)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         post.source,
@@ -110,6 +150,8 @@ export class SqlitePostRepository implements PostRepository {
         post.reactions,
         post.comments,
         post.reposts,
+        post.jobOffer.isJobOffer ? 1 : 0,
+        post.jobOffer.signals.join(","),
       );
 
     if (result.changes === 0) return false;

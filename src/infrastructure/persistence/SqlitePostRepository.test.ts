@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { Post } from "../../domain/Post.js";
 import { SqlitePostRepository } from "./SqlitePostRepository.js";
@@ -139,4 +143,58 @@ test("removeNearDuplicates removes nothing when there are no copies", async () =
   await repo.save(dotnet);
 
   assert.deepEqual(await repo.removeNearDuplicates(), []);
+});
+
+// File-backed, so the test can open the same database directly and check the stored columns.
+function tempDbPath(): string {
+  return join(mkdtempSync(join(tmpdir(), "job-scrapper-")), "posts.db");
+}
+
+const offer = Post.create({
+  source: "linkedin",
+  externalId: "urn:offer",
+  body: "We're hiring a .NET developer. Location: Remote. Type: Contract C2C. Email jobs@acme.io",
+});
+
+test("save stores the job-offer flag and signals", async () => {
+  const path = tempDbPath();
+  const repo = new SqlitePostRepository(path);
+  await repo.save(offer);
+  await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
+
+  const rows = new DatabaseSync(path).prepare("SELECT external_id, is_job_offer, job_signals FROM posts ORDER BY id").all();
+
+  assert.deepEqual(
+    rows.map((r) => ({ ...r })),
+    [
+      { external_id: "urn:offer", is_job_offer: 1, job_signals: "hiring,contract,work_mode,email" },
+      { external_id: "urn:legal", is_job_offer: 0, job_signals: "" },
+    ],
+  );
+});
+
+test("opening a database from before spec 006 adds the columns and classifies stored posts", () => {
+  const path = tempDbPath();
+  const old = new DatabaseSync(path);
+  old.exec(`CREATE TABLE posts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, external_id TEXT NOT NULL,
+    content_hash TEXT NOT NULL, author_name TEXT, author_url TEXT, author_headline TEXT, post_url TEXT,
+    body TEXT NOT NULL, posted_at TEXT, captured_at TEXT NOT NULL, reactions INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0, reposts INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (source, external_id), UNIQUE (content_hash))`);
+  old.prepare("INSERT INTO posts (source, external_id, content_hash, body, captured_at) VALUES (?, ?, ?, ?, ?)")
+    .run("linkedin", "urn:old", "hash", offer.body, "2026-11-16T00:00:00Z");
+  old.close();
+
+  new SqlitePostRepository(path);
+
+  const row = new DatabaseSync(path).prepare("SELECT is_job_offer, job_signals FROM posts").get();
+  assert.deepEqual({ ...row }, { is_job_offer: 1, job_signals: "hiring,contract,work_mode,email" });
+});
+
+test("reclassify recomputes every post and reports the totals", async () => {
+  const repo = new SqlitePostRepository(":memory:");
+  await repo.save(offer);
+  await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
+
+  assert.deepEqual(await repo.reclassify(), { total: 2, jobOffers: 1 });
 });

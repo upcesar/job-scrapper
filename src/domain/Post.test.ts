@@ -34,3 +34,10 @@ test("content hash differs for different posts", () => {
   const b = Post.create({ ...base, body: "Python developer wanted" });
   assert.notEqual(a.contentHash, b.contentHash);
 });
+
+test("classifies itself as a job offer from its text", () => {
+  const offer = Post.create({ ...base, body: "Hiring: .NET developer. Location: Remote. 5+ years required." });
+
+  assert.equal(offer.jobOffer.isJobOffer, true);
+  assert.equal(Post.create(base).jobOffer.isJobOffer, false);
+});

@@ -34,3 +34,4 @@ specs/
 | 003 | [Capture posts from the search page](003-capture-posts/spec.md) | Implemented |
 | 004 | [Console logging and headless mode](004-observability-headless/spec.md) | Implemented |
 | 005 | [Near-duplicate posts](005-near-duplicates/spec.md) | Implemented |
+| 006 | [Classify job offers](006-classify-job-offers/spec.md) | Implemented |

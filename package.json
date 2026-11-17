@@ -6,7 +6,8 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:classifier": "tsx scripts/check-classifier.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

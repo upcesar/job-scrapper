@@ -48,6 +48,9 @@ function fakeRepository(): PostRepository & { saved: Post[] } {
     async removeNearDuplicates() {
       return [];
     },
+    async reclassify() {
+      return { total: saved.length, jobOffers: 0 };
+    },
   };
 }
 
@@ -59,7 +62,7 @@ test("opens the search with a validated query and saves the collected posts", as
 
   assert.equal(opened[0]?.keywords, "react remote");
   assert.deepEqual(repo.saved.map((p) => p.externalId), ["a", "b"]);
-  assert.deepEqual(summary, { found: 2, saved: 2, duplicates: 0 });
+  assert.deepEqual(summary, { found: 2, saved: 2, duplicates: 0, savedJobOffers: 0 });
 });
 
 test("counts posts the repository already has as duplicates", async () => {
@@ -68,7 +71,7 @@ test("counts posts the repository already has as duplicates", async () => {
 
   const summary = await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, fakeLogger().logger).execute("react");
 
-  assert.deepEqual(summary, { found: 2, saved: 1, duplicates: 1 });
+  assert.deepEqual(summary, { found: 2, saved: 1, duplicates: 1, savedJobOffers: 0 });
 });
 
 test("does not open the page when keywords are empty", async () => {
@@ -92,4 +95,12 @@ test("logs each post's result at debug level", async () => {
       ["debug", "Saved post", "b"],
     ],
   );
+});
+
+test("counts saved posts that are job offers", async () => {
+  const offer = Post.create({ source: "linkedin", externalId: "o", body: "Hiring: .NET dev. Location: Remote. C2C." });
+
+  const summary = await new CapturePosts(fakeSearchPage([offer, post("b")]).page, fakeRepository(), fakeLogger().logger).execute("react");
+
+  assert.equal(summary.savedJobOffers, 1);
 });
