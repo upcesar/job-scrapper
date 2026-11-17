@@ -7,7 +7,8 @@
     "start": "tsx src/main.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "check:classifier": "tsx scripts/check-classifier.ts"
+    "check:classifier": "tsx scripts/check-classifier.ts",
+    "sql": "tsx scripts/run-sql.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
