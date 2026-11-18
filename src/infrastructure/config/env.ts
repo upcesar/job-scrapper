@@ -7,7 +7,8 @@ import { KNOWN_ENV_KEYS } from "./knownKeys.js";
 /** A .env the app refuses to load. The message is one line and never contains a value. */
 export class EnvFileError extends Error {}
 
-const DUPLICATE = /is set twice/;
+/** Problems that only warn: the file still loads as Node reads it. */
+const WARNING = /is set twice|contains #/;
 
 /**
  * Reads, checks, then applies the file (spec 010); values already in `env` win. Returns warnings
@@ -29,7 +30,7 @@ export function loadEnv(path = ".env", env: Record<string, string | undefined> =
   const text = utf16 ? `\u0000${bytes.toString("latin1")}` : bytes.toString("utf8");
 
   const problems = checkEnvText(text);
-  const errors = problems.filter((problem) => !DUPLICATE.test(problem.message));
+  const errors = problems.filter((problem) => !WARNING.test(problem.message));
   if (errors.length > 0) throw new EnvFileError(`.env has problems: ${errors.map((p) => p.message).join(" ")}`);
 
   const parsed = parseEnv(text.replace(/^﻿/, ""));
@@ -38,7 +39,7 @@ export function loadEnv(path = ".env", env: Record<string, string | undefined> =
   }
 
   return [
-    ...problems.filter((problem) => DUPLICATE.test(problem.message)).map((p) => p.message),
+    ...problems.filter((problem) => WARNING.test(problem.message)).map((p) => p.message),
     ...unknownKeys(Object.keys(parsed), KNOWN_ENV_KEYS),
   ];
 }

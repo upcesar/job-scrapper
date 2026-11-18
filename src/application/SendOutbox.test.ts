@@ -271,3 +271,19 @@ test("an unexpected error releases the claim and rethrows", async () => {
   assert.ok(repo.calls.includes("releaseClaim(1)"));
   assert.equal(mail.closed(), 1);
 });
+
+test("an e-mail the server accepted but that could not be recorded says so", async () => {
+  const repo = fakeContacts([{}]);
+  repo.contacts.markSent = async () => {
+    throw new Error("database is locked");
+  };
+  const mail = fakeSender();
+  const r = run(repo, mail);
+
+  await assert.rejects(r.execute(), { message: "database is locked" });
+  const accepted = r.entries.find((e) => e.message === "E-mail sent");
+  assert.deepEqual(accepted?.fields, { outboxId: 1, domain: "acme.io", code: "250" });
+  const lost = r.entries.find((e) => e.level === "error");
+  assert.match(lost?.message ?? "", /accepted by the server but not recorded; run --outbox-resolve 1 sent/);
+  assert.equal(mail.closed(), 1);
+});

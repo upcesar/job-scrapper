@@ -112,7 +112,7 @@ Every command checks `.env` before doing anything. A problem stops the run with 
 | `Missing SMTP_PASS in .env…` | The command needs that key; see the table above |
 | `SMTP_PORT must be a whole number…`, `SEND_DAILY_CAP must be…` | Use a plain number, e.g. `465`, `15` |
 
-Two things are only warnings, and the run goes on: a key set twice (`KEY is set twice; the last value is used.`) and an unknown key (`LLM_APIKEY: unknown setting. Did you mean LLM_API_KEY?`), which usually means a typo that would otherwise show up later as "missing".
+Three things are only warnings, and the run goes on: a `#` inside an unquoted value (`the value of SMTP_PASS contains #; everything from it on is ignored`; Node reads the rest as a comment, so put the value in quotes: `SMTP_PASS="Xy7#k2"`), a key set twice (`KEY is set twice; the last value is used.`) and an unknown key (`LLM_APIKEY: unknown setting. Did you mean LLM_API_KEY?`), which usually means a typo that would otherwise show up later as "missing".
 
 ## Profile
 
@@ -169,7 +169,7 @@ INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hour
 
 - **Warm-up.** A new mailbox that suddenly sends many e-mails gets flagged. In the first week keep `SEND_DAILY_CAP` around 5–10, then raise it slowly.
 - **Failures.** A temporary failure (a 4xx reply, a timeout) is retried after 5 minutes, then 30; the third becomes `failed`. A permanent one (5xx, e.g. no such address) is `failed` at once. A rejected login stops the run with exit code 1 and changes nothing.
-- **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the mailbox's Sent folder, then run `--outbox-resolve <id> sent` if it went, or `--outbox-resolve <id> retry` to send it again. `retry` also re-queues a `failed` e-mail.
+- **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the log of that run: an `E-mail sent outboxId=<id>` line means the server accepted it, so run `--outbox-resolve <id> sent`; no such line means it never went out, so `--outbox-resolve <id> retry` sends it again. (Mail sent over SMTP usually does not appear in the webmail's Sent folder, so don't rely on that.) When in doubt, choose `sent`: a missing e-mail can be resent, a duplicate can't be taken back. `retry` also re-queues a `failed` e-mail.
 - **Changing your mind.** `--mark <id> drafted` on a queued contact puts its e-mail back into review; any other move (e.g. `do_not_contact`) cancels it. An e-mail being sent can't be moved until it is settled.
 - `--outbox` lists what is waiting (`pending`), `stuck` and `failed`, with the attempts and the last error.
 

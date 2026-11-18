@@ -115,9 +115,17 @@ export class SendOutbox {
       return "done";
     }
 
-    await contacts.markSent(claimed.id, clock());
-    summary.sent++;
+    // Logged before recording: if recording fails, this line is the only proof the server took the e-mail.
     logger.info("E-mail sent", { outboxId: claimed.id, domain, code: response.slice(0, 3) });
+    try {
+      await contacts.markSent(claimed.id, clock());
+    } catch (error) {
+      logger.error(`E-mail ${claimed.id} was accepted by the server but not recorded; run --outbox-resolve ${claimed.id} sent`, {
+        outboxId: claimed.id,
+      });
+      throw error;
+    }
+    summary.sent++;
     return "done";
   }
 

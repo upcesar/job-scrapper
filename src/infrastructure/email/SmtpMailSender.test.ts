@@ -92,3 +92,17 @@ test("createSmtpMailSender uses TLS on 465 with certificate checks", () => {
   assert.equal(options.socketTimeout, 30_000);
   sender.close();
 });
+
+test("an address nodemailer would split into several recipients is refused", async () => {
+  let sent = false;
+  const transporter = { sendMail: async () => ((sent = true), { response: "250" }), close: () => {} } as unknown as Transporter;
+  for (const to of ["a,b@x.com", "a;b@x.com", "a@x.com b@y.com", "A <a@x.com>"]) {
+    await assert.rejects(new SmtpMailSender(transporter).send({ ...mail(), to }), (error: unknown) => {
+      assert.ok(error instanceof MailError);
+      assert.equal(error.kind, "permanent");
+      assert.equal(error.message, "Not a single e-mail address; fix it with --mark and review.");
+      return true;
+    });
+  }
+  assert.equal(sent, false);
+});

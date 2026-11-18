@@ -383,9 +383,12 @@ export class SqliteContactRepository implements ContactRepository {
       .run(contactId, from, to, note, at.toISOString());
   }
 
-  /** Runs `work` in one transaction, rolling back if it throws. */
+  /**
+   * Runs `work` in one transaction, rolling back if it throws. IMMEDIATE takes the write lock up front, so a busy
+   * database is waited for (busy_timeout); a deferred BEGIN fails at once when its read lock cannot be upgraded.
+   */
   private transaction<T>(work: () => T): T {
-    this.db.exec("BEGIN");
+    this.db.exec("BEGIN IMMEDIATE");
     try {
       const result = work();
       this.db.exec("COMMIT");

@@ -175,3 +175,13 @@ test("checkResume explains what is wrong", () => {
   writeFileSync(big, Buffer.alloc(6 * 1024 * 1024));
   assert.throws(() => checkResume(big), { message: `The resume is larger than 5 MB: ${big}.` });
 });
+
+test("a value cut at # is a warning, not an error", () => {
+  const path = join(tempDir(), ".env");
+  writeFileSync(path, "SMTP_PASS=Xy7#k2\n");
+  const env: Record<string, string | undefined> = {};
+  assert.deepEqual(loadEnv(path, env), [
+    "Line 1: the value of SMTP_PASS contains #; everything from it on is ignored. Put the value in quotes.",
+  ]);
+  assert.equal(env.SMTP_PASS, "Xy7");
+});

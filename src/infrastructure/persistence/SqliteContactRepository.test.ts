@@ -400,3 +400,25 @@ test("a phase 009 database opens and sends", async () => {
   const index = new DatabaseSync(path).prepare("SELECT name FROM sqlite_master WHERE name = 'outbox_sent_at'").get();
   assert.ok(index);
 });
+
+test("a claim waits for another run's write lock instead of failing", async () => {
+  const { contacts, path } = await queued();
+  const { Worker } = await import("node:worker_threads");
+  // Another connection holds the write lock for 300 ms, as a second --send run would mid-transaction.
+  const worker = new Worker(
+    `const { DatabaseSync } = require("node:sqlite");
+     const { parentPort, workerData } = require("node:worker_threads");
+     const db = new DatabaseSync(workerData);
+     db.exec("BEGIN IMMEDIATE");
+     db.prepare("UPDATE outbox SET last_error = NULL WHERE id = 999").run();
+     parentPort.postMessage("locked");
+     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+     db.exec("COMMIT");
+     db.close();`,
+    { eval: true, workerData: path },
+  );
+  await new Promise((resolve) => worker.once("message", resolve));
+
+  assert.equal((await contacts.claimNext(at2, "<m1@x.io>"))?.id, 1);
+  await new Promise((resolve) => worker.once("exit", resolve));
+});

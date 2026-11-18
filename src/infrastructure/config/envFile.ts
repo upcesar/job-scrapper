@@ -35,6 +35,13 @@ export function checkEnvText(text: string): EnvProblem[] {
     if (quote && !value.slice(1).includes(quote)) {
       problems.push({ line, message: `Line ${line}: the value of ${key} has no closing quote.` });
     }
+    // Node starts a comment at any unquoted #, so `SMTP_PASS=Xy7#k2` loads as "Xy7". A # after a space reads as a comment.
+    if (!quote && /\S#/.test(value)) {
+      problems.push({
+        line,
+        message: `Line ${line}: the value of ${key} contains #; everything from it on is ignored. Put the value in quotes.`,
+      });
+    }
     if (seen.has(key)) problems.push({ line, message: `Line ${line}: ${key} is set twice; the last value is used.` });
     seen.add(key);
   });

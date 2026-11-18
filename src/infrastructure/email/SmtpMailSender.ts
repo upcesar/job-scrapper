@@ -3,6 +3,7 @@ import { MailError, type MailSender, type OutgoingMail } from "../../application
 import { classifySmtpError } from "./smtpErrors.js";
 
 const TIMEOUT_MS = 30_000;
+const SINGLE_ADDRESS = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 /** MailSender over SMTP with nodemailer (spec 010). */
 export class SmtpMailSender implements MailSender {
@@ -17,6 +18,10 @@ export class SmtpMailSender implements MailSender {
   }
 
   async send(mail: OutgoingMail): Promise<{ response: string }> {
+    // nodemailer splits a recipient string on , and ; so the adapter itself guarantees one recipient (spec 010).
+    if (!SINGLE_ADDRESS.test(mail.to)) {
+      throw new MailError("permanent", "Not a single e-mail address; fix it with --mark and review.");
+    }
     try {
       const info = await this.transporter.sendMail({
         from: mail.from,

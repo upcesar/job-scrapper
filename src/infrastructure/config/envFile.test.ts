@@ -47,3 +47,9 @@ test("unknownKeys suggests a close known key", () => {
   assert.deepEqual(unknownKeys(["FOO_BAR"], known), ["FOO_BAR: unknown setting."]);
   assert.deepEqual(unknownKeys(["LLM_MODEL"], known), []);
 });
+
+test("a # inside an unquoted value is reported, a spaced comment is not", () => {
+  assert.deepEqual(checkEnvText("SMTP_PASS=Xy7#k2\nK=v # comment\nQ=\"a#b\""), [
+    { line: 1, message: "Line 1: the value of SMTP_PASS contains #; everything from it on is ignored. Put the value in quotes." },
+  ]);
+});
