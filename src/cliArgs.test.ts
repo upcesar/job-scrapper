@@ -24,7 +24,7 @@ test("two commands stop the run", () => {
 });
 
 test("an unknown flag stops the run instead of being ignored", () => {
-  assert.throws(() => pickCommand(["--sync-contacts", "--send"]), { message: "Unknown option --send." });
+  assert.throws(() => pickCommand(["--sync-contacts", "--follow-up"]), { message: "Unknown option --follow-up." });
 });
 
 test("a mistyped command does not fall through to a LinkedIn capture", () => {
@@ -45,4 +45,14 @@ test("argAfter ignores a following flag", () => {
 
 test("argAfter without the flag", () => {
   assert.equal(argAfter(["--saved-data"], "--mark"), undefined);
+});
+
+test("the sending commands are commands", () => {
+  assert.equal(pickCommand(["--send"]), "--send");
+  assert.equal(pickCommand(["--outbox"]), "--outbox");
+  assert.equal(pickCommand(["--outbox-resolve", "3", "sent"]), "--outbox-resolve");
+  assert.equal(pickCommand(["--test-email", "me@example.com"]), "--test-email");
+  assert.throws(() => pickCommand(["--send", "--outbox"]), {
+    message: "Use one command per run, got: --send, --outbox. Run them one after another, or use npm run outreach.",
+  });
 });

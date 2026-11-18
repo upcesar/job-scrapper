@@ -10,6 +10,10 @@ export const COMMAND_FLAGS = [
   "--mark",
   "--prepare",
   "--review",
+  "--send",
+  "--outbox",
+  "--outbox-resolve",
+  "--test-email",
 ] as const;
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
