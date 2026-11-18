@@ -63,4 +63,55 @@ export interface ContactRepository {
   approveDraft(id: number, content: DraftContent, at: Date): Promise<void>;
   /** One transaction: the draft is cancelled and the contact drafted → status. */
   dismissDraft(id: number, status: DismissStatus, at: Date): Promise<void>;
+
+  // Spec 010: sending. Each transition throws `Outbox row <id> is not being sent.` and writes nothing unless the row is `sending`.
+  /** Rows left `sending` by a run that stopped mid-send. */
+  findStuck(): Promise<OutboxRow[]>;
+  /** How many e-mails were sent at or after `at`. */
+  sentSince(at: Date): Promise<number>;
+  /** How many rows claimNext could pick at `now`. */
+  countDue(now: Date): Promise<number>;
+  /** One transaction: the oldest due pending row of a queued contact → sending, attempts + 1, keeps an existing Message-ID. */
+  claimNext(now: Date, messageId: string): Promise<ClaimedMail | null>;
+  /** One transaction: sending → sent, the contact queued → emailed, and an event "sent #<id>". */
+  markSent(id: number, at: Date): Promise<void>;
+  /** sending → pending, to be tried again from `notBefore`. */
+  deferSend(id: number, notBefore: Date, error: string): Promise<void>;
+  /** sending → failed. */
+  failSend(id: number, error: string): Promise<void>;
+  /** sending → pending without counting the attempt (the run stopped before sending). */
+  releaseClaim(id: number): Promise<void>;
+  /** Oldest first. */
+  listOutbox(statuses: readonly OutboxStatus[]): Promise<OutboxRow[]>;
+  /** "sent": a stuck row is recorded as sent. "retry": a stuck or failed row is pending again from `at` (failed rows restart their attempts). */
+  resolveOutbox(id: number, outcome: "sent" | "retry", at: Date): Promise<void>;
+}
+
+/** Spec 010. draft → pending (approved) → sending (claimed) → sent | pending (retry) | failed; cancelled when dropped. */
+export type OutboxStatus = "draft" | "pending" | "sending" | "sent" | "failed" | "cancelled";
+
+export interface OutboxRow {
+  id: number;
+  contactId: number;
+  kind: string;
+  to: string;
+  subject: string;
+  body: string;
+  messageId: string | null;
+  status: OutboxStatus;
+  attempts: number;
+  notBefore: Date;
+  lastError: string | null;
+  sentAt: Date | null;
+}
+
+/** A row claimed for sending: it is `sending` until markSent, deferSend, failSend or releaseClaim. */
+export interface ClaimedMail {
+  id: number;
+  contactId: number;
+  to: string;
+  subject: string;
+  body: string;
+  messageId: string;
+  attempts: number;
 }

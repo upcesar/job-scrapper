@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
+  ClaimedMail,
   ContactEvent,
   ContactPostRef,
   ContactRepository,
@@ -10,6 +11,8 @@ import type {
   DraftContent,
   DraftMeta,
   LinkResult,
+  OutboxRow,
+  OutboxStatus,
   StoredContact,
 } from "../../application/ContactRepository.js";
 import { Contact, type ContactStatus } from "../../domain/Contact.js";
@@ -26,6 +29,25 @@ interface DraftRow {
   name: string | null;
 }
 
+interface OutboxRecord {
+  id: number;
+  contact_id: number;
+  kind: string;
+  to_address: string;
+  subject: string;
+  body_text: string;
+  message_id: string | null;
+  status: OutboxStatus;
+  attempts: number;
+  not_before: string;
+  last_error: string | null;
+  sent_at: string | null;
+}
+
+/** Oldest due pending row of a queued contact: what claimNext picks and countDue counts. */
+const DUE = `FROM outbox o JOIN contacts c ON c.id = o.contact_id
+              WHERE o.status = 'pending' AND o.not_before <= ? AND c.status = 'queued'`;
+
 interface ContactRow {
   id: number;
   email: string;
@@ -41,6 +63,8 @@ export class SqliteContactRepository implements ContactRepository {
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
+    // Spec 010: a second run (or --outbox while --send runs) waits for the lock instead of failing at once.
+    this.db.exec("PRAGMA busy_timeout = 5000");
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS contacts (
         id INTEGER PRIMARY KEY,
@@ -88,6 +112,8 @@ export class SqliteContactRepository implements ContactRepository {
         lang TEXT NOT NULL,
         warnings TEXT NOT NULL DEFAULT ''
       );
+      -- Spec 010: the rolling send caps count rows by sent_at.
+      CREATE INDEX IF NOT EXISTS outbox_sent_at ON outbox(sent_at);
     `);
   }
 
@@ -223,9 +249,132 @@ export class SqliteContactRepository implements ContactRepository {
 
   async changeStatus(id: number, from: ContactStatus, to: ContactStatus, note: string | null, at: Date): Promise<void> {
     this.transaction(() => {
+      if (from === "queued") {
+        // Spec 010: a queued contact owns a pending e-mail; moving it settles that row in the same transaction.
+        const sending = this.db.prepare("SELECT 1 FROM outbox WHERE contact_id = ? AND status = 'sending'").get(id);
+        if (sending) throw new Error(`Contact ${id} has an e-mail being sent; settle it with --outbox-resolve first.`);
+      }
       this.moveContact(id, from, to, at);
+      if (from === "queued") {
+        this.db
+          .prepare("UPDATE outbox SET status = ? WHERE contact_id = ? AND status = 'pending'")
+          .run(to === "drafted" ? "draft" : "cancelled", id);
+      }
       this.addEvent(id, from, to, note, at);
     });
+  }
+
+  async findStuck(): Promise<OutboxRow[]> {
+    return this.listOutbox(["sending"]);
+  }
+
+  async sentSince(at: Date): Promise<number> {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'sent' AND sent_at >= ?")
+      .get(at.toISOString()) as { n: number };
+    return row.n;
+  }
+
+  async countDue(now: Date): Promise<number> {
+    return (this.db.prepare(`SELECT COUNT(*) AS n ${DUE}`).get(now.toISOString()) as { n: number }).n;
+  }
+
+  async claimNext(now: Date, messageId: string): Promise<ClaimedMail | null> {
+    return this.transaction(() => {
+      const due = this.db.prepare(`SELECT o.id ${DUE} ORDER BY o.id LIMIT 1`).get(now.toISOString()) as
+        | { id: number }
+        | undefined;
+      if (!due) return null;
+      // Guarded, so a second process that read the same id claims nothing.
+      const claimed = this.db
+        .prepare(
+          `UPDATE outbox SET status = 'sending', attempts = attempts + 1, message_id = COALESCE(message_id, ?)
+            WHERE id = ? AND status = 'pending'`,
+        )
+        .run(messageId, due.id);
+      if (claimed.changes === 0) return null;
+      const row = this.outboxRecord(due.id);
+      return {
+        id: row.id,
+        contactId: row.contact_id,
+        to: row.to_address,
+        subject: row.subject,
+        body: row.body_text,
+        messageId: row.message_id!,
+        attempts: row.attempts,
+      };
+    });
+  }
+
+  async markSent(id: number, at: Date): Promise<void> {
+    this.transaction(() => this.recordSent(id, at));
+  }
+
+  async deferSend(id: number, notBefore: Date, error: string): Promise<void> {
+    this.transaction(() =>
+      this.fromSending(id, "UPDATE outbox SET status = 'pending', not_before = ?, last_error = ?", notBefore.toISOString(), error),
+    );
+  }
+
+  async failSend(id: number, error: string): Promise<void> {
+    this.transaction(() => this.fromSending(id, "UPDATE outbox SET status = 'failed', last_error = ?", error));
+  }
+
+  async releaseClaim(id: number): Promise<void> {
+    this.transaction(() => this.fromSending(id, "UPDATE outbox SET status = 'pending', attempts = attempts - 1"));
+  }
+
+  async listOutbox(statuses: readonly OutboxStatus[]): Promise<OutboxRow[]> {
+    if (statuses.length === 0) return [];
+    const rows = this.db
+      .prepare(`SELECT * FROM outbox WHERE status IN (${statuses.map(() => "?").join(", ")}) ORDER BY id`)
+      .all(...statuses) as unknown as OutboxRecord[];
+    return rows.map((row) => ({
+      id: row.id,
+      contactId: row.contact_id,
+      kind: row.kind,
+      to: row.to_address,
+      subject: row.subject,
+      body: row.body_text,
+      messageId: row.message_id,
+      status: row.status,
+      attempts: row.attempts,
+      notBefore: new Date(row.not_before),
+      lastError: row.last_error,
+      sentAt: row.sent_at === null ? null : new Date(row.sent_at),
+    }));
+  }
+
+  async resolveOutbox(id: number, outcome: "sent" | "retry", at: Date): Promise<void> {
+    this.transaction(() => {
+      if (outcome === "sent") return this.recordSent(id, at);
+      const updated = this.db
+        .prepare(
+          `UPDATE outbox SET status = 'pending', not_before = ?,
+                  attempts = CASE WHEN status = 'failed' THEN 0 ELSE attempts END
+            WHERE id = ? AND status IN ('sending', 'failed')`,
+        )
+        .run(at.toISOString(), id);
+      if (updated.changes === 0) throw new Error(`Outbox row ${id} is not stuck or failed.`);
+    });
+  }
+
+  /** sending → sent, the contact queued → emailed, and the event. Call inside a transaction. */
+  private recordSent(id: number, at: Date): void {
+    this.fromSending(id, "UPDATE outbox SET status = 'sent', sent_at = ?", at.toISOString());
+    const { contact_id } = this.outboxRecord(id);
+    this.moveContact(contact_id, "queued", "emailed", at);
+    this.addEvent(contact_id, "queued", "emailed", `sent #${id}`, at);
+  }
+
+  /** Runs `update` (an UPDATE without WHERE) on a row only if it is `sending`; throws otherwise. */
+  private fromSending(id: number, update: string, ...values: (string | number)[]): void {
+    const updated = this.db.prepare(`${update} WHERE id = ? AND status = 'sending'`).run(...values, id);
+    if (updated.changes === 0) throw new Error(`Outbox row ${id} is not being sent.`);
+  }
+
+  private outboxRecord(id: number): OutboxRecord {
+    return this.db.prepare("SELECT * FROM outbox WHERE id = ?").get(id) as unknown as OutboxRecord;
   }
 
   private addEvent(contactId: number, from: ContactStatus | null, to: ContactStatus, note: string | null, at: Date): void {

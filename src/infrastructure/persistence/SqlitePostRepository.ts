@@ -28,6 +28,8 @@ export class SqlitePostRepository implements PostRepository {
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
+    // Spec 010: a second run (or --outbox while --send runs) waits for the lock instead of failing at once.
+    this.db.exec("PRAGMA busy_timeout = 5000");
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS posts (
         id INTEGER PRIMARY KEY,

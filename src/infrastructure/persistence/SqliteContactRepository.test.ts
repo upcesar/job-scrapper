@@ -238,3 +238,165 @@ test("a contact moved away from drafted by hand drops out of the drafts", async 
 
   assert.deepEqual(await contacts.findDrafts(), []);
 });
+
+// Spec 010: sending.
+const later = new Date("2026-11-20T00:00:00.000Z");
+
+/** Contact 1 queued, outbox row 1 pending with not_before = at. */
+async function queued() {
+  const ctx = await setupDraft();
+  await ctx.contacts.createDraft(1, draft, meta, at);
+  await ctx.contacts.approveDraft(1, draft, at);
+  return ctx;
+}
+
+test("claimNext takes the due row and stamps it", async () => {
+  const { contacts, path } = await queued();
+
+  assert.deepEqual(await contacts.claimNext(at2, "<m1@x.io>"), {
+    id: 1, contactId: 1, to: "jobs@acme.io", subject: "Hello", body: "Hi Jane", messageId: "<m1@x.io>", attempts: 1,
+  });
+  assert.equal(outboxRow(path, 1).status, "sending");
+});
+
+test("claimNext keeps an existing Message-ID", async () => {
+  const { contacts } = await queued();
+  await contacts.claimNext(at2, "<m1@x.io>");
+  await contacts.releaseClaim(1);
+
+  const again = await contacts.claimNext(at2, "<m2@x.io>");
+  assert.equal(again?.messageId, "<m1@x.io>");
+  assert.equal(again?.attempts, 1);
+});
+
+test("claimNext skips rows not yet due and contacts not queued", async () => {
+  const { contacts } = await queued();
+  assert.equal(await contacts.claimNext(new Date(at.getTime() - 60_000), "<m1@x.io>"), null);
+
+  await contacts.changeStatus(1, "queued", "do_not_contact", null, at2);
+  assert.equal(await contacts.claimNext(at2, "<m1@x.io>"), null);
+});
+
+test("two repositories never claim the same row", async () => {
+  const { contacts, path } = await queued();
+  const other = new SqliteContactRepository(path);
+
+  assert.equal((await contacts.claimNext(at2, "<m1@x.io>"))?.id, 1);
+  assert.equal(await other.claimNext(at2, "<m2@x.io>"), null);
+});
+
+test("markSent records the send", async () => {
+  const { contacts, path } = await queued();
+  await contacts.claimNext(at2, "<m1@x.io>");
+
+  await contacts.markSent(1, at2);
+
+  const row = outboxRow(path, 1);
+  assert.equal(row.status, "sent");
+  assert.equal(row.sent_at, at2.toISOString());
+  assert.equal((await contacts.findById(1))?.contact.status, "emailed");
+  assert.equal((await contacts.history(1)).at(-1)?.note, "sent #1");
+  assert.equal(await contacts.sentSince(at), 1);
+  assert.equal(await contacts.sentSince(later), 0);
+});
+
+test("the send transitions refuse a row that is not being sent", async () => {
+  const { contacts, path } = await queued();
+  const message = "Outbox row 1 is not being sent.";
+  await assert.rejects(contacts.markSent(1, at2), { message });
+  await assert.rejects(contacts.deferSend(1, later, "x"), { message });
+  await assert.rejects(contacts.failSend(1, "x"), { message });
+  await assert.rejects(contacts.releaseClaim(1), { message });
+  await assert.rejects(contacts.resolveOutbox(1, "sent", at2), { message });
+  assert.equal(outboxRow(path, 1).status, "pending");
+  assert.equal((await contacts.findById(1))?.contact.status, "queued");
+});
+
+test("deferSend and failSend", async () => {
+  const { contacts, path } = await queued();
+  await contacts.claimNext(at2, "<m1@x.io>");
+
+  await contacts.deferSend(1, later, "421 try later");
+  const deferred = outboxRow(path, 1);
+  assert.equal(deferred.status, "pending");
+  assert.equal(deferred.not_before, later.toISOString());
+  assert.equal(deferred.last_error, "421 try later");
+  assert.equal(await contacts.countDue(at2), 0);
+  assert.equal(await contacts.countDue(later), 1);
+
+  await contacts.claimNext(later, "<m1@x.io>");
+  await contacts.failSend(1, "550 no such user");
+  assert.equal(outboxRow(path, 1).status, "failed");
+  assert.equal(outboxRow(path, 1).last_error, "550 no such user");
+});
+
+test("findStuck and resolveOutbox", async () => {
+  const { contacts, path } = await queued();
+  await contacts.claimNext(at2, "<m1@x.io>");
+  assert.deepEqual((await contacts.findStuck()).map((r) => r.id), [1]);
+
+  await contacts.resolveOutbox(1, "sent", at2);
+  assert.equal(outboxRow(path, 1).status, "sent");
+  assert.equal((await contacts.findById(1))?.contact.status, "emailed");
+  assert.deepEqual(await contacts.findStuck(), []);
+
+  await contacts.link(Contact.create({ email: "hr@beta.io" }), 2, at);
+  await contacts.createDraft(2, { ...draft, to: "hr@beta.io" }, meta, at);
+  await contacts.approveDraft(2, { ...draft, to: "hr@beta.io" }, at);
+  await contacts.claimNext(at2, "<m2@x.io>");
+  await contacts.resolveOutbox(2, "retry", later);
+  assert.equal(outboxRow(path, 2).status, "pending");
+  assert.equal(outboxRow(path, 2).not_before, later.toISOString());
+  await assert.rejects(contacts.resolveOutbox(2, "retry", later), { message: "Outbox row 2 is not stuck or failed." });
+
+  await contacts.claimNext(later, "<m2@x.io>");
+  await contacts.failSend(2, "550");
+  await contacts.resolveOutbox(2, "retry", later);
+  assert.equal(outboxRow(path, 2).status, "pending");
+  assert.equal(outboxRow(path, 2).attempts, 0);
+});
+
+test("listOutbox filters by status, oldest first", async () => {
+  const { contacts } = await queued();
+  const [row] = await contacts.listOutbox(["pending"]);
+  assert.equal(row?.id, 1);
+  assert.equal(row?.to, "jobs@acme.io");
+  assert.equal(row?.status, "pending");
+  assert.deepEqual(row?.notBefore, at);
+  assert.equal(row?.sentAt, null);
+  assert.deepEqual(await contacts.listOutbox(["sent", "failed"]), []);
+});
+
+test("changeStatus from queued settles the pending row", async () => {
+  {
+    const { contacts, path } = await queued();
+    await contacts.changeStatus(1, "queued", "drafted", null, at2);
+    assert.equal(outboxRow(path, 1).status, "draft");
+    assert.deepEqual((await contacts.findDrafts()).map((d) => d.id), [1]);
+  }
+  for (const to of ["do_not_contact", "emailed"] as const) {
+    const { contacts, path } = await queued();
+    await contacts.changeStatus(1, "queued", to, null, at2);
+    assert.equal(outboxRow(path, 1).status, "cancelled");
+  }
+  {
+    const { contacts } = await queued();
+    await contacts.claimNext(at2, "<m1@x.io>");
+    await assert.rejects(contacts.changeStatus(1, "queued", "emailed", null, at2), {
+      message: "Contact 1 has an e-mail being sent; settle it with --outbox-resolve first.",
+    });
+    assert.equal((await contacts.findById(1))?.contact.status, "queued");
+  }
+});
+
+test("a phase 009 database opens and sends", async () => {
+  const { path } = await queued();
+  const raw = new DatabaseSync(path);
+  raw.exec("DROP INDEX IF EXISTS outbox_sent_at");
+  raw.close();
+
+  const reopened = new SqliteContactRepository(path);
+  assert.equal((await reopened.claimNext(at2, "<m1@x.io>"))?.id, 1);
+  const index = new DatabaseSync(path).prepare("SELECT name FROM sqlite_master WHERE name = 'outbox_sent_at'").get();
+  assert.ok(index);
+});

@@ -32,6 +32,16 @@ function fakeContacts() {
     findDrafts: notUsed,
     approveDraft: notUsed,
     dismissDraft: notUsed,
+    findStuck: notUsed,
+    sentSince: notUsed,
+    countDue: notUsed,
+    claimNext: notUsed,
+    markSent: notUsed,
+    deferSend: notUsed,
+    failSend: notUsed,
+    releaseClaim: notUsed,
+    listOutbox: notUsed,
+    resolveOutbox: notUsed,
   };
   return { repo, changes };
 }

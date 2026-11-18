@@ -42,6 +42,16 @@ function fakeRepo(drafts: Draft[]) {
     async dismissDraft(id, status, at) {
       dismissed.push([id, status, at]);
     },
+    findStuck: notUsed,
+    sentSince: notUsed,
+    countDue: notUsed,
+    claimNext: notUsed,
+    markSent: notUsed,
+    deferSend: notUsed,
+    failSend: notUsed,
+    releaseClaim: notUsed,
+    listOutbox: notUsed,
+    resolveOutbox: notUsed,
     link: notUsed,
     findAll: notUsed,
     findById: notUsed,
