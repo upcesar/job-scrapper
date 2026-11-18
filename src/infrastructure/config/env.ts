@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, extname } from "node:path";
 import { parseEnv } from "node:util";
 import { checkEnvText, unknownKeys } from "./envFile.js";
 import { KNOWN_ENV_KEYS } from "./knownKeys.js";
@@ -56,4 +57,67 @@ export function readLlmConfig(env: Record<string, string | undefined> = process.
     return value;
   };
   return { provider: read("LLM_PROVIDER"), model: read("LLM_MODEL"), apiKey: read("LLM_API_KEY") };
+}
+
+export interface SendConfig {
+  smtp: { host: string; port: number; user: string; pass: string };
+  fromName: string;
+  resumePath: string;
+  caps: { daily: number; hourly: number };
+  delay: { minS: number; maxS: number };
+}
+
+/** Reads the sending settings (spec 010). Throws one line naming the setting, never its value. */
+export function readSendConfig(env: Record<string, string | undefined> = process.env): SendConfig {
+  const required = (name: string): string => {
+    const value = env[name]?.trim();
+    if (!value) throw new Error(`Missing ${name} in .env. See "Settings (.env)" in the README.`);
+    return value;
+  };
+  const whole = (name: string, fallback: number, min: number, max: number, rule: string): number => {
+    const raw = env[name]?.trim();
+    if (!raw) return fallback;
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || value < min || value > max) throw new Error(`${name} must be a whole number ${rule}.`);
+    return value;
+  };
+
+  const user = required("SMTP_USER");
+  const pass = required("SMTP_PASS");
+  const fromName = required("MAIL_FROM_NAME");
+  const resumePath = required("RESUME_PATH");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user)) throw new Error("SMTP_USER must be an e-mail address.");
+
+  const port = whole("SMTP_PORT", 465, 1, 65535, "from 1 to 65535");
+  const atLeastOne = (name: string, fallback: number) => whole(name, fallback, 1, Number.MAX_SAFE_INTEGER, "of at least 1");
+  const daily = atLeastOne("SEND_DAILY_CAP", 15);
+  const hourly = atLeastOne("SEND_HOURLY_CAP", 10);
+  const minS = whole("SEND_DELAY_MIN_S", 30, 0, Number.MAX_SAFE_INTEGER, "of at least 0");
+  const maxS = whole("SEND_DELAY_MAX_S", 90, 0, Number.MAX_SAFE_INTEGER, "of at least 0");
+  if (minS > maxS) throw new Error("SEND_DELAY_MIN_S must not be greater than SEND_DELAY_MAX_S.");
+
+  return {
+    smtp: { host: env.SMTP_HOST?.trim() || "smtp.hostinger.com", port, user, pass },
+    fromName,
+    resumePath,
+    caps: { daily, hourly },
+    delay: { minS, maxS },
+  };
+}
+
+const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The resume is attached to every e-mail, so it is checked before anything is sent (spec 010). */
+export function checkResume(path: string): { path: string; fileName: string } {
+  let size: number;
+  try {
+    const stats = statSync(path);
+    if (!stats.isFile()) throw new Error("not a file");
+    size = stats.size;
+  } catch {
+    throw new Error(`Resume not found at ${path}. Set RESUME_PATH in .env.`);
+  }
+  if (extname(path).toLowerCase() !== ".pdf") throw new Error(`The resume must be a PDF: ${path}.`);
+  if (size > RESUME_MAX_BYTES) throw new Error(`The resume is larger than 5 MB: ${path}.`);
+  return { path, fileName: basename(path) };
 }
