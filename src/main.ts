@@ -1,37 +1,81 @@
 import { CapturePosts } from "./application/CapturePosts.js";
+import type { StoredContact } from "./application/ContactRepository.js";
+import { MarkContact, parseContactStatus } from "./application/MarkContact.js";
+import { SyncContacts } from "./application/SyncContacts.js";
+import { argAfter, pickCommand } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
+import { SqliteContactRepository } from "./infrastructure/persistence/SqliteContactRepository.js";
 import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRepository.js";
 
 const DB_PATH = "data/posts.db";
+const MARK_USAGE = 'Usage: npm start -- --mark <id> <status> ["note"]';
 
 const args = process.argv.slice(2);
 const logLevel = parseLogLevel(process.env.LOG_LEVEL);
 const logger = new ConsoleLogger("main", logLevel);
 
 try {
+  const command = pickCommand(args);
   const repository = new SqlitePostRepository(DB_PATH);
+  const contacts = new SqliteContactRepository(DB_PATH);
 
-  if (args.includes("--remove-duplicates")) {
-    const removed = await repository.removeNearDuplicates();
-    for (const post of removed) logger.info("Removed duplicate", { externalId: post.externalId, author: post.authorName });
-    logger.info("Duplicate cleanup finished", { removed: removed.length });
-  } else if (args.includes("--remove-non-job-offers")) {
-    const removed = await repository.removeNonJobOffers();
-    for (const post of removed) {
-      logger.info("Removed non-job-offer", { externalId: post.externalId, author: post.authorName, signals: post.jobOffer.signals.join(",") });
+  switch (command) {
+    case "--remove-duplicates": {
+      const removed = await repository.removeNearDuplicates();
+      for (const post of removed) logger.info("Removed duplicate", { externalId: post.externalId, author: post.authorName });
+      logger.info("Duplicate cleanup finished", { removed: removed.length });
+      break;
     }
-    logger.info("Non-job-offer cleanup finished", { removed: removed.length });
-  } else if (args.includes("--reclassify")) {
-    logger.info("Reclassify finished", { ...(await repository.reclassify()) });
-  } else if (args.includes("--saved-data")) {
-    const posts = await repository.findAll();
-    logger.debug("Loaded saved posts", { count: posts.length, db: DB_PATH });
-    printPosts(posts);
-  } else {
-    await capture(repository);
+    case "--remove-non-job-offers": {
+      const removed = await repository.removeNonJobOffers();
+      for (const post of removed) {
+        logger.info("Removed non-job-offer", { externalId: post.externalId, author: post.authorName, signals: post.jobOffer.signals.join(",") });
+      }
+      logger.info("Non-job-offer cleanup finished", { removed: removed.length });
+      break;
+    }
+    case "--reclassify":
+      logger.info("Reclassify finished", { ...(await repository.reclassify()) });
+      break;
+    case "--saved-data": {
+      const posts = await repository.findAll();
+      logger.debug("Loaded saved posts", { count: posts.length, db: DB_PATH });
+      printPosts(posts);
+      break;
+    }
+    case "--sync-contacts":
+      await new SyncContacts(repository, contacts, new ConsoleLogger("contacts", logLevel)).execute();
+      break;
+    case "--contacts": {
+      const filter = argAfter(args, "--contacts");
+      printContacts(await contacts.findAll(filter === undefined ? undefined : parseContactStatus(filter)));
+      break;
+    }
+    case "--contact": {
+      const id = parseId(argAfter(args, "--contact"), "Usage: npm start -- --contact <id>");
+      const stored = await contacts.findById(id);
+      if (!stored) throw new Error(`No contact with id ${id}.`);
+      printContact(stored, await contacts.history(id));
+      break;
+    }
+    case "--mark": {
+      const id = parseId(argAfter(args, "--mark"), MARK_USAGE);
+      const status = argAfter(args, "--mark", 2);
+      if (status === undefined) throw new Error(MARK_USAGE);
+      const result = await new MarkContact(contacts, new ConsoleLogger("contacts", logLevel)).execute(
+        id,
+        status,
+        argAfter(args, "--mark", 3),
+      );
+      console.log(`Contact ${result.id} ${result.email}: ${result.from} → ${result.to}`);
+      break;
+    }
+    case null:
+      await capture(repository);
+      break;
   }
 } catch (error) {
   logger.error("Run failed", { error: error instanceof Error ? error.message : String(error) });
@@ -53,6 +97,41 @@ async function capture(repository: SqlitePostRepository): Promise<void> {
     logger.info("Capture finished", { ...summary, durationMs: Date.now() - startedAt });
   } finally {
     await context.close();
+  }
+}
+
+function parseId(value: string | undefined, usage: string): number {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) throw new Error(usage);
+  return id;
+}
+
+function contactLine({ id, contact, posts, updatedAt }: StoredContact): string {
+  return [
+    `#${id}`.padEnd(5),
+    contact.status.padEnd(15),
+    contact.email.padEnd(36),
+    (contact.name ?? "—").padEnd(28),
+    `${posts.length} post${posts.length === 1 ? "" : "s"}`.padEnd(8),
+    updatedAt.toISOString().slice(0, 10),
+  ].join(" ");
+}
+
+function printContacts(all: StoredContact[]): void {
+  if (all.length === 0) {
+    console.log("No contacts yet. Run `npm start -- --sync-contacts`.");
+    return;
+  }
+  for (const stored of all) console.log(contactLine(stored));
+  console.log(`${all.length} contacts.`);
+}
+
+function printContact(stored: StoredContact, history: Awaited<ReturnType<SqliteContactRepository["history"]>>): void {
+  console.log(contactLine(stored));
+  for (const post of stored.posts) console.log(`  ${post.url ?? `post #${post.id}`}`);
+  console.log("History:");
+  for (const event of history) {
+    console.log(`  ${event.at.toISOString().slice(0, 16).replace("T", " ")}  ${event.from ?? "—"} → ${event.to}${event.note ? `  ${event.note}` : ""}`);
   }
 }
 

@@ -8,7 +8,8 @@
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check:classifier": "tsx scripts/check-classifier.ts",
-    "sql": "tsx scripts/run-sql.ts"
+    "sql": "tsx scripts/run-sql.ts",
+    "outreach": "tsx src/main.ts --sync-contacts && tsx src/main.ts --contacts new"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

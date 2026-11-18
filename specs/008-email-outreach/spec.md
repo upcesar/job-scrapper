@@ -1,6 +1,6 @@
 # 008 – Contacts
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-11-18
 - **Design:** [design.md](design.md) (phase 1 of 4)
 
@@ -48,10 +48,10 @@ These three moves were added to the design's diagram:
 - **FR-7:** `npm run outreach` chains the outreach steps that exist so far, and stops at the first failure. In this phase that is sync, then the list of `new` contacts. Later phases add their steps.
 
 ## Acceptance criteria
-- [ ] Extraction, transitions, sync and mark are unit tested, including the cases in the plan's Review Focus
-- [ ] `--sync-contacts` on the real database runs twice with the same result and creates nothing the second time
-- [ ] The number of offers with an address is close to the 62 offers with an `email` signal, and any difference is explained
-- [ ] `npm test` and `npm run typecheck` pass
+- [x] Extraction, transitions, sync and mark are unit tested, including the cases in the plan's Review Focus
+- [x] `--sync-contacts` on the real database runs twice with the same result and creates nothing the second time
+- [x] The number of offers with an address is close to the 62 offers with an `email` signal, and any difference is explained (2026-11-18: exactly 62, no differences; 61 contacts, one address in two posts)
+- [x] `npm test` and `npm run typecheck` pass
 
 ## Out of scope
 - Drafts, templates, sending and follow-ups (phases 009–011).
