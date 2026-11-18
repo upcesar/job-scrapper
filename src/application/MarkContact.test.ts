@@ -28,6 +28,10 @@ function fakeContacts() {
     link: notUsed,
     findAll: notUsed,
     history: notUsed,
+    createDraft: notUsed,
+    findDrafts: notUsed,
+    approveDraft: notUsed,
+    dismissDraft: notUsed,
   };
   return { repo, changes };
 }

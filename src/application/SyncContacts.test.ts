@@ -48,6 +48,10 @@ function fakeContacts() {
     findById: notUsed,
     history: notUsed,
     changeStatus: notUsed,
+    createDraft: notUsed,
+    findDrafts: notUsed,
+    approveDraft: notUsed,
+    dismissDraft: notUsed,
   };
   return { repo, byEmail };
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Contact } from "../../domain/Contact.js";
 import { Post } from "../../domain/Post.js";
 import { SqliteContactRepository } from "./SqliteContactRepository.js";
@@ -24,7 +25,7 @@ async function setup(posts = 2) {
   const path = join(mkdtempSync(join(tmpdir(), "contacts-")), "posts.db");
   const postRepo = new SqlitePostRepository(path);
   for (let n = 1; n <= posts; n++) await postRepo.save(jobPost(n));
-  return { postRepo, contacts: new SqliteContactRepository(path) };
+  return { path, postRepo, contacts: new SqliteContactRepository(path) };
 }
 
 const jane = () => Contact.create({ email: "jobs@acme.io", name: "Jane" });
@@ -123,4 +124,117 @@ test("findAllWithIds lists posts oldest first", async () => {
   const stored = await postRepo.findAllWithIds();
   assert.deepEqual(stored.map((s) => s.id), [1, 2]);
   assert.deepEqual(stored.map((s) => s.post.externalId), ["urn:1", "urn:2"]);
+});
+
+// Spec 009: outbox drafts.
+const draft = { to: "jobs@acme.io", subject: "Hello", body: "Hi Jane" };
+const meta = { language: "pt" as const, warnings: ["Remove emojis."] };
+
+async function setupDraft() {
+  const ctx = await setup();
+  await ctx.contacts.link(jane(), 1, at);
+  return ctx;
+}
+
+function outboxRow(path: string, id: number) {
+  return { ...new DatabaseSync(path).prepare("SELECT * FROM outbox WHERE id = ?").get(id) };
+}
+
+test("createDraft stores a draft and moves the contact to drafted", async () => {
+  const { contacts } = await setupDraft();
+
+  assert.equal(await contacts.createDraft(1, draft, meta, at), 1);
+
+  assert.deepEqual(await contacts.findDrafts(), [
+    { id: 1, contactId: 1, contactName: "Jane", posts: [{ id: 1, url: "https://example.com/post/1" }], ...draft, ...meta },
+  ]);
+  assert.equal((await contacts.findById(1))?.contact.status, "drafted");
+  assert.equal((await contacts.history(1)).at(-1)?.note, "draft #1");
+});
+
+test("createDraft refuses a contact that is not new", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await assert.rejects(contacts.createDraft(1, draft, meta, at), { message: "Contact 1 is not new." });
+  assert.equal((await contacts.findDrafts()).length, 1);
+});
+
+test("a draft without warnings reads back an empty list", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, { language: "en", warnings: [] }, at);
+
+  assert.deepEqual((await contacts.findDrafts())[0]?.warnings, []);
+});
+
+test("approveDraft queues the approved text", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await contacts.approveDraft(1, { ...draft, subject: "Edited" }, at2);
+
+  assert.deepEqual(await contacts.findDrafts(), []);
+  assert.equal((await contacts.findById(1))?.contact.status, "queued");
+  const row = outboxRow(path, 1);
+  assert.equal(row.status, "pending");
+  assert.equal(row.subject, "Edited");
+  assert.equal(row.not_before, at2.toISOString());
+  assert.equal(row.kind, "initial");
+  assert.equal(row.message_id, null);
+  assert.equal((await contacts.history(1)).at(-1)?.note, "approved draft #1");
+});
+
+test("approveDraft with a new address changes the contact's address", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await contacts.approveDraft(1, { ...draft, to: "hr@acme.io" }, at2);
+
+  assert.equal((await contacts.findById(1))?.contact.email, "hr@acme.io");
+  assert.equal(outboxRow(path, 1).to_address, "hr@acme.io");
+  assert.match((await contacts.history(1)).at(-1)?.note ?? "", /address changed from jobs@acme\.io to hr@acme\.io$/);
+});
+
+test("approveDraft with another contact's address fails and changes nothing", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.link(Contact.create({ email: "hr@other.io" }), 2, at);
+  await contacts.createDraft(1, draft, meta, at);
+  const before = (await contacts.history(1)).length;
+
+  await assert.rejects(contacts.approveDraft(1, { ...draft, to: "hr@other.io" }, at2), {
+    message: "Address hr@other.io already belongs to contact #2.",
+  });
+
+  assert.equal((await contacts.findDrafts()).length, 1);
+  assert.equal((await contacts.findById(1))?.contact.status, "drafted");
+  assert.equal((await contacts.history(1)).length, before);
+});
+
+test("dismissDraft cancels and sets the status", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await contacts.dismissDraft(1, "do_not_contact", at2);
+
+  assert.deepEqual(await contacts.findDrafts(), []);
+  assert.equal((await contacts.findById(1))?.contact.status, "do_not_contact");
+  assert.equal(outboxRow(path, 1).status, "cancelled");
+  assert.equal((await contacts.history(1)).at(-1)?.note, "dismissed draft #1");
+});
+
+test("approving a dismissed draft fails", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+  await contacts.dismissDraft(1, "skipped", at2);
+
+  await assert.rejects(contacts.approveDraft(1, draft, at2), { message: "Outbox row 1 is not a draft." });
+});
+
+test("a contact moved away from drafted by hand drops out of the drafts", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await contacts.changeStatus(1, "drafted", "skipped", null, at2);
+
+  assert.deepEqual(await contacts.findDrafts(), []);
 });
