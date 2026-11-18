@@ -16,17 +16,31 @@ import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRep
 import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
 import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
-// Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).
-loadEnv();
-
-const DB_PATH = process.env.DB_PATH?.trim() || "data/posts.db";
 const MARK_USAGE = 'Usage: npm start -- --mark <id> <status> ["note"]';
 
 const args = process.argv.slice(2);
-const logLevel = parseLogLevel(process.env.LOG_LEVEL);
-const logger = new ConsoleLogger("main", logLevel);
+// Set again once .env is loaded, since LOG_LEVEL and DB_PATH may come from it.
+let logLevel = parseLogLevel(process.env.LOG_LEVEL);
+let logger = new ConsoleLogger("main", logLevel);
+let DB_PATH = "data/posts.db";
+
+/** Every failure ends the same way: one line, the stack only at debug level, exit code 1 (spec 010). */
+function fail(error: unknown): void {
+  logger.error("Run failed", { error: error instanceof Error ? error.message : String(error) });
+  if (error instanceof Error && error.stack) logger.debug(error.stack);
+  process.exitCode = 1;
+}
+process.on("unhandledRejection", fail);
+process.on("uncaughtException", fail);
 
 try {
+  // Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).
+  const envWarnings = loadEnv();
+  logLevel = parseLogLevel(process.env.LOG_LEVEL);
+  logger = new ConsoleLogger("main", logLevel);
+  for (const problem of envWarnings) logger.warn(".env warning", { problem });
+  DB_PATH = process.env.DB_PATH?.trim() || "data/posts.db";
+
   const command = pickCommand(args);
   const repository = new SqlitePostRepository(DB_PATH);
   const contacts = new SqliteContactRepository(DB_PATH);
@@ -112,9 +126,7 @@ try {
       break;
   }
 } catch (error) {
-  logger.error("Run failed", { error: error instanceof Error ? error.message : String(error) });
-  if (error instanceof Error && error.stack) logger.debug(error.stack);
-  process.exitCode = 1;
+  fail(error);
 }
 
 async function capture(repository: SqlitePostRepository): Promise<void> {
