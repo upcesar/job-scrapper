@@ -43,7 +43,16 @@ export class PrepareDrafts {
         this.logger.warn("Contact without a post, no draft", { contactId: stored.id, email: stored.contact.email });
         continue;
       }
-      await this.draft(stored, post, profile, summary);
+      try {
+        await this.draft(stored, post, profile, summary);
+      } catch (error) {
+        // Say which contact failed, so a post the AI always refuses can be moved past instead of blocking every rerun.
+        this.logger.warn("Drafting stopped", { ...summary });
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Contact #${stored.id}: ${message} Run \`npm start -- --mark ${stored.id} skipped\` to move past it.`, {
+          cause: error,
+        });
+      }
     }
 
     this.logger.info("Drafts prepared", { ...summary });

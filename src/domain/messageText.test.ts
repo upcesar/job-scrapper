@@ -27,3 +27,7 @@ test("format and parse round-trip", () => {
   const message = { to: "a@b.io", subject: "S", body: "Line 1\n\nLine 2" };
   assert.deepEqual(parseMessage(formatMessage(message)), message);
 });
+
+test("a byte order mark from the editor is ignored", () => {
+  assert.deepEqual(parseMessage("﻿To: a@b.io\nSubject: S\n\nB"), { to: "a@b.io", subject: "S", body: "B" });
+});

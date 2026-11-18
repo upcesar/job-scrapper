@@ -15,8 +15,24 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 const FANCY_PUNCTUATION = /[\u2014\u2013\u201C\u201D\u2018\u2019\u2026]/;
 const MARKDOWN = /\*\*|__|`|^\s*#{1,6}\s|^\s*[-*+]\s|\[[^\]\n]+\]\([^)\n]+\)/m;
 const PLACEHOLDER = /\[[^\]\n]+\]/;
-const MONEY =
-  /(?:[$€£]|\b(?:usd|eur|gbp|brl)\b|r\$)\s?\d|\d[\d.,]*\s?(?:k\b|usd|eur|gbp)|\/\s?h(?:r|our)?\b|\bper hour\b|\bpor hora\b|\brates?\b/i;
+/**
+ * Pay talk: a currency next to a number, an hourly unit, or "rate" in a pay sense. Plain "50k users"
+ * or "error rate" are engineering facts, not pay, so "k" and "rate" alone don't count.
+ */
+const MONEY = new RegExp(
+  [
+    String.raw`(?:[$€£]|\b(?:usd|eur|gbp|brl)\b|r\$)\s?\d`,
+    String.raw`\d[\d.,]*\s?k?\s?(?:usd|eur|gbp|brl)\b`,
+    String.raw`\/\s?h(?:r|our)?\b`,
+    String.raw`\bper hour\b`,
+    String.raw`\bpor hora\b`,
+    String.raw`\b(?:my|our|your|hourly|daily|day|weekly|monthly|contract|pay|billing|bill|going|expected)\s+rates?\b`,
+    String.raw`\brates?\s*(?::|of\s+[$€£\d]|is\s+[$€£\d])`,
+    String.raw`\btaxa\s+(?:hor[aá]ria|di[aá]ria)\b`,
+    String.raw`\btarifa\b`,
+  ].join("|"),
+  "i",
+);
 
 /** A case-insensitive whole-word pattern for any of the phrases. */
 function wholeWords(phrases: readonly string[]): RegExp {

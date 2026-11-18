@@ -9,7 +9,8 @@ const HEADER = /^([A-Za-z][A-Za-z-]*):\s*(.*)$/;
 
 /** Reads the edited text back. CRLF line endings are fine. */
 export function parseMessage(text: string): MessageText {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  // Some editors save UTF-8 with a byte order mark, which would hide the first header.
+  const lines = text.replace(/^﻿/, "").replace(/\r\n/g, "\n").split("\n");
   const headers: { to?: string; subject?: string } = {};
 
   let index = 0;

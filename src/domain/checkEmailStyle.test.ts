@@ -75,3 +75,15 @@ test("stock phrases are flagged", () => {
     'Avoid the stock phrase "I hope this email finds you well".',
   ]);
 });
+
+for (const metric of ["scaled the API to 50k users", "2.5k requests per second", "built rate limiting", "cut the error rate by 30%"]) {
+  test(`engineering metrics are not pay: ${metric}`, () => {
+    assert.deepEqual(checkEmailStyle(withBody(metric), ctx), []);
+  });
+}
+
+for (const money of ["$50k", "my hourly rate", "day rate", "rate: 500"]) {
+  test(`pay is still flagged: ${money}`, () => {
+    assert.deepEqual(checkEmailStyle(withBody(money), ctx), ["Do not mention pay or rates."]);
+  });
+}

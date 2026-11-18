@@ -1,4 +1,5 @@
 import type { Language } from "./detectLanguage.js";
+import { removeEmails } from "./extractEmails.js";
 import type { Profile } from "./Profile.js";
 
 /** A provider-neutral request: fixed instructions plus one message about this post (spec 009). */
@@ -49,7 +50,8 @@ export function buildEmailPrompt(input: EmailPromptInput): EmailPrompt {
     : "Do not mention where the user lives.";
 
   const user = [
-    `Post:\n${input.postBody}`,
+    // The recruiter's address is in the post (that is where it came from) and must not reach the provider.
+    `Post:\n${removeEmails(input.postBody)}`,
     `Author: ${input.authorName ?? "unknown"}`,
     `Profile:\nSkills: ${profile.skills}\nExperience: ${profile.experience}\nProblems I solve: ${profile.problems}`,
     `Write the subject and body in ${LANGUAGE_NAMES[input.language]}.`,

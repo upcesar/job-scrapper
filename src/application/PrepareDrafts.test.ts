@@ -112,7 +112,7 @@ function run(options: {
 }
 
 test("drafts with the post's language and appends the signature", async () => {
-  const portuguese = post(1, "Vaga: desenvolvedor .NET. Estamos contratando, você vai trabalhar com nossa equipe.");
+  const portuguese = post(1, "Vaga: desenvolvedor .NET. Estamos contratando, você vai trabalhar com nossa equipe. CV para JOBS@acme.io");
   const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [portuguese], replies: [good] });
 
   await prepare.execute();
@@ -121,7 +121,7 @@ test("drafts with the post's language and appends the signature", async () => {
     [1, { to: "jobs@acme.io", subject: good.subject, body: `${good.body}\n\n${signature}` }, { language: "pt", warnings: [] }, now],
   ]);
   assert.ok(writer.prompts[0]?.user.includes("Portuguese"));
-  assert.ok(!writer.prompts[0]?.user.includes("jobs@acme.io"));
+  assert.ok(!writer.prompts[0]?.user.toLowerCase().includes("jobs@acme.io"));
   assert.ok(!writer.prompts[0]?.system.includes("jobs@acme.io"));
 });
 
@@ -181,7 +181,9 @@ test("an AI error stops the run; a rerun continues", async () => {
     replies: [good, new Error("boom")],
   });
 
-  await assert.rejects(prepare.execute(), { message: "boom" });
+  await assert.rejects(prepare.execute(), {
+    message: "Contact #2: boom Run `npm start -- --mark 2 skipped` to move past it.",
+  });
   assert.deepEqual(contacts.drafts.map(([id]) => id), [1]);
 
   writer.replies.push(good);
@@ -223,4 +225,17 @@ test("sums tokens and logs the summary", async () => {
   const info = log.entries.filter((e) => e.level === "info" && e.message === "Drafts prepared");
   assert.equal(info.length, 1);
   assert.deepEqual(info[0]?.fields, { ...summary });
+});
+
+test("a stopped run still logs what it drafted and spent", async () => {
+  const { prepare, log } = run({
+    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@acme.io", [2])],
+    posts: [englishPost(1), englishPost(2)],
+    replies: [good, new Error("boom")],
+  });
+
+  await assert.rejects(prepare.execute());
+
+  const stopped = log.entries.filter((e) => e.level === "warn" && e.message === "Drafting stopped");
+  assert.deepEqual(stopped.map((e) => e.fields), [{ drafted: 1, withWarnings: 0, withoutPost: 0, inputTokens: 1000, outputTokens: 200 }]);
 });

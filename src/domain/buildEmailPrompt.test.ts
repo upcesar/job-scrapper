@@ -85,3 +85,10 @@ test("withRetryProblems lists each problem and keeps the system prompt", () => {
     ),
   );
 });
+
+test("addresses in the post never reach the prompt", () => {
+  const { user } = buildEmailPrompt({ ...input, postBody: "Send your CV to Jane.Doe@Acme.io or 𝐡𝐫@𝐚𝐜𝐦𝐞.𝐢𝐨 today." });
+  assert.ok(!user.toLowerCase().includes("jane.doe@acme.io"));
+  assert.ok(!user.includes("@"));
+  assert.ok(user.includes("Send your CV to (address removed) or (address removed) today."));
+});

@@ -3,6 +3,11 @@ const NO_REPLY = /^no-?reply$/;
 /** Retina image names such as logo@2x.png look like addresses. */
 const IMAGE_SUFFIX = /\.(?:png|jpe?g|gif|svg|webp)$/;
 
+/** The post text with every address replaced, so it can be shared without them (spec 009). */
+export function removeEmails(body: string): string {
+  return body.normalize("NFKC").replace(new RegExp(ADDRESS.source, "gi"), "(address removed)");
+}
+
 /** E-mail addresses in a post, lowercased, without duplicates, in the order they appear (spec 008). */
 export function extractEmails(body: string): string[] {
   const text = body.normalize("NFKC").toLowerCase();
