@@ -217,3 +217,28 @@ test("removeNonJobOffers keeps everything when all posts are offers", async () =
 
   assert.deepEqual(await repo.removeNonJobOffers(), []);
 });
+
+const portugueseBody =
+  "Vaga: desenvolvedor .NET. Remoto. Estamos contratando desenvolvedor .NET. Você vai trabalhar com nossa equipe, vaga remota, experiência com Azure.";
+
+test("stores the detected language", async () => {
+  const path = tempDbPath();
+  const repo = new SqlitePostRepository(path);
+  await repo.save(Post.create({ source: "linkedin", externalId: "urn:pt", body: portugueseBody }));
+
+  const row = new DatabaseSync(path).prepare("SELECT lang FROM posts").get();
+  assert.deepEqual({ ...row }, { lang: "pt" });
+});
+
+test("an old database gets the lang column and is filled once", async () => {
+  const path = tempDbPath();
+  await new SqlitePostRepository(path).save(Post.create({ source: "linkedin", externalId: "urn:pt", body: portugueseBody }));
+  const raw = new DatabaseSync(path);
+  raw.exec("ALTER TABLE posts DROP COLUMN lang");
+  raw.close();
+
+  new SqlitePostRepository(path);
+
+  const row = new DatabaseSync(path).prepare("SELECT lang FROM posts").get();
+  assert.deepEqual({ ...row }, { lang: "pt" });
+});

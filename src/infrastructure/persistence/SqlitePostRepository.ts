@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { PostRepository, ReclassifySummary, SaveResult, StoredPost } from "../../application/PostRepository.js";
 import { classifyPost } from "../../domain/classifyPost.js";
+import { detectLanguage } from "../../domain/detectLanguage.js";
 import { Post } from "../../domain/Post.js";
 import { isNearDuplicate } from "../../domain/nearDuplicate.js";
 
@@ -45,6 +46,7 @@ export class SqlitePostRepository implements PostRepository {
         reposts INTEGER NOT NULL DEFAULT 0,
         is_job_offer INTEGER NOT NULL DEFAULT 0,
         job_signals TEXT NOT NULL DEFAULT '',
+        lang TEXT NOT NULL DEFAULT 'en',
         UNIQUE (source, external_id),
         UNIQUE (content_hash)
       );
@@ -121,16 +123,36 @@ export class SqlitePostRepository implements PostRepository {
     this.db.prepare("DELETE FROM posts_fts WHERE rowid = ?").run(id);
   }
 
-  /** Databases created before spec 006 get the job-offer columns, and their posts are classified once. */
+  /** Older databases get the columns added since, each filled once for the stored posts. */
   private migrate(): void {
     const columns = this.db.prepare("PRAGMA table_info(posts)").all() as unknown as { name: string }[];
-    if (columns.some((column) => column.name === "is_job_offer")) return;
+    const has = (name: string) => columns.some((column) => column.name === name);
 
-    this.db.exec(`
-      ALTER TABLE posts ADD COLUMN is_job_offer INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE posts ADD COLUMN job_signals TEXT NOT NULL DEFAULT '';
-    `);
-    this.classifyAll();
+    if (!has("is_job_offer")) {
+      this.db.exec(`
+        ALTER TABLE posts ADD COLUMN is_job_offer INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE posts ADD COLUMN job_signals TEXT NOT NULL DEFAULT '';
+      `);
+      this.classifyAll();
+    }
+    if (!has("lang")) {
+      this.db.exec("ALTER TABLE posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'");
+      this.detectAllLanguages();
+    }
+  }
+
+  /** Spec 009: databases from before the lang column get each post's language once. */
+  private detectAllLanguages(): void {
+    const rows = this.db.prepare("SELECT id, body FROM posts").all() as unknown as { id: number; body: string }[];
+    const update = this.db.prepare("UPDATE posts SET lang = ? WHERE id = ?");
+    this.db.exec("BEGIN");
+    try {
+      for (const row of rows) update.run(detectLanguage(row.body), row.id);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   private classifyAll(): ReclassifySummary {
@@ -159,8 +181,8 @@ export class SqlitePostRepository implements PostRepository {
       .prepare(
         `INSERT OR IGNORE INTO posts
           (source, external_id, content_hash, author_name, author_url, author_headline, post_url,
-           body, posted_at, captured_at, reactions, comments, reposts, is_job_offer, job_signals)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           body, posted_at, captured_at, reactions, comments, reposts, is_job_offer, job_signals, lang)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         post.source,
@@ -178,6 +200,7 @@ export class SqlitePostRepository implements PostRepository {
         post.reposts,
         post.jobOffer.isJobOffer ? 1 : 0,
         post.jobOffer.signals.join(","),
+        post.language,
       );
 
     if (result.changes === 0) return false;
