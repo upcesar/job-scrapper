@@ -47,6 +47,12 @@ export class SqliteContactRepository implements ContactRepository {
         note TEXT,
         at TEXT NOT NULL
       );
+      -- SQLite reuses the id of a deleted newest post, so a stale link would attach an unrelated post.
+      CREATE TRIGGER IF NOT EXISTS unlink_deleted_post AFTER DELETE ON posts
+      BEGIN
+        DELETE FROM contact_posts WHERE post_id = OLD.id;
+      END;
+      DELETE FROM contact_posts WHERE post_id NOT IN (SELECT id FROM posts);
     `);
   }
 

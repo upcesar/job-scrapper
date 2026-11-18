@@ -99,6 +99,18 @@ test("findAll filters by status", async () => {
   assert.deepEqual((await contacts.findAll("emailed")).map((c) => c.contact.email), ["hr@other.io"]);
 });
 
+test("a deleted post is unlinked, so a new post reusing its id is not attached", async () => {
+  const { postRepo, contacts } = await setup();
+  // A post the job-offer rule rejects gets the newest id (3), is linked, then removed.
+  await postRepo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause." }));
+  await contacts.link(jane(), 3, at);
+  await postRepo.removeNonJobOffers();
+
+  await postRepo.save(jobPost(4)); // SQLite hands out id 3 again
+  assert.deepEqual((await postRepo.findAllWithIds()).map((s) => s.id), [1, 2, 3]);
+  assert.deepEqual((await contacts.findById(1))?.posts, []);
+});
+
 test("findById returns null for an unknown id", async () => {
   const { contacts } = await setup();
 
