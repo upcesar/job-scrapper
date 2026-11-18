@@ -12,10 +12,19 @@ export const COMMAND_FLAGS = [
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
 
+/** Flags that change how a run behaves without picking what it does. */
+const MODIFIER_FLAGS: readonly string[] = ["--headed"];
+
 const isCommand = (arg: string): arg is CommandFlag => (COMMAND_FLAGS as readonly string[]).includes(arg);
 
-/** The one command in args, or null for a capture run. Throws when two different commands are given. */
+/**
+ * The one command in args, or null for a capture run. Throws on an unknown flag, so a typo or a
+ * flag from a later phase never falls through to a LinkedIn capture, and when two commands are given.
+ */
 export function pickCommand(args: readonly string[]): CommandFlag | null {
+  const unknown = args.find((arg) => arg.startsWith("--") && !isCommand(arg) && !MODIFIER_FLAGS.includes(arg));
+  if (unknown) throw new Error(`Unknown option ${unknown}.`);
+
   const commands = [...new Set(args.filter(isCommand))];
   if (commands.length > 1) {
     throw new Error(

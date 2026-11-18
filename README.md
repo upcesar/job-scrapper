@@ -23,7 +23,7 @@ npm start -- --mark <id> <status> ["note"]  # change a contact's status
 npm run outreach                  # the outreach steps in order (see Contacts)
 ```
 
-Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`) stops with an error before anything happens; run them one after another, or use `npm run outreach`.
+Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--prepare`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
 
 **First run:** sign in with `npm start -- --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
