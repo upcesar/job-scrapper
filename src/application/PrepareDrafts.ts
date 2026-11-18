@@ -1,0 +1,87 @@
+import { buildEmailPrompt, withRetryProblems } from "../domain/buildEmailPrompt.js";
+import { checkEmailStyle } from "../domain/checkEmailStyle.js";
+import { mentionsTimeZone } from "../domain/mentionsTimeZone.js";
+import type { Post } from "../domain/Post.js";
+import { parseProfile, type Profile } from "../domain/Profile.js";
+import type { ContactRepository, StoredContact } from "./ContactRepository.js";
+import type { EmailWriter } from "./EmailWriter.js";
+import type { Logger } from "./Logger.js";
+import type { PostRepository } from "./PostRepository.js";
+import type { ProfileSource } from "./ProfileSource.js";
+
+export interface PrepareDraftsSummary {
+  drafted: number;
+  withWarnings: number;
+  withoutPost: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Has the AI write a first e-mail for every new contact (spec 009). One draft at a time;
+ * an AI error stops the run, and the next run continues with the contacts still new.
+ */
+export class PrepareDrafts {
+  constructor(
+    private readonly contacts: ContactRepository,
+    private readonly posts: PostRepository,
+    private readonly profiles: ProfileSource,
+    private readonly writer: EmailWriter,
+    private readonly logger: Logger,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async execute(): Promise<PrepareDraftsSummary> {
+    const profile = parseProfile(await this.profiles.load());
+    const postsById = new Map((await this.posts.findAllWithIds()).map((stored) => [stored.id, stored.post]));
+    const summary: PrepareDraftsSummary = { drafted: 0, withWarnings: 0, withoutPost: 0, inputTokens: 0, outputTokens: 0 };
+
+    for (const stored of await this.contacts.findAll("new")) {
+      const post = stored.posts.map((ref) => postsById.get(ref.id)).find((found) => found !== undefined);
+      if (!post) {
+        summary.withoutPost++;
+        this.logger.warn("Contact without a post, no draft", { contactId: stored.id, email: stored.contact.email });
+        continue;
+      }
+      await this.draft(stored, post, profile, summary);
+    }
+
+    this.logger.info("Drafts prepared", { ...summary });
+    return summary;
+  }
+
+  private async draft(stored: StoredContact, post: Post, profile: Profile, summary: PrepareDraftsSummary): Promise<void> {
+    const mayMentionLocation = mentionsTimeZone(post.body);
+    const language = post.language;
+    const prompt = buildEmailPrompt({ postBody: post.body, authorName: post.authorName, language, profile, mayMentionLocation });
+    const context = { mayMentionLocation, city: profile.city, country: profile.country };
+
+    let email = await this.writer.write(prompt);
+    let tokens = { input: email.inputTokens, output: email.outputTokens };
+    let problems = checkEmailStyle(email, context);
+    if (problems.length > 0) {
+      email = await this.writer.write(withRetryProblems(prompt, problems));
+      tokens = { input: tokens.input + email.inputTokens, output: tokens.output + email.outputTokens };
+      problems = checkEmailStyle(email, context);
+    }
+
+    await this.contacts.createDraft(
+      stored.id,
+      { to: stored.contact.email, subject: email.subject, body: `${email.body}\n\n${profile.signature}` },
+      { language, warnings: problems },
+      this.now(),
+    );
+
+    summary.drafted++;
+    if (problems.length > 0) summary.withWarnings++;
+    summary.inputTokens += tokens.input;
+    summary.outputTokens += tokens.output;
+    this.logger.debug("Draft written", {
+      contactId: stored.id,
+      language,
+      inputTokens: tokens.input,
+      outputTokens: tokens.output,
+      warnings: problems.length,
+    });
+  }
+}
