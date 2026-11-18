@@ -1,13 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { CapturePosts } from "./application/CapturePosts.js";
-import type { StoredContact } from "./application/ContactRepository.js";
+import type { OutboxRow, StoredContact } from "./application/ContactRepository.js";
 import { MarkContact, parseContactStatus } from "./application/MarkContact.js";
 import { PrepareDrafts } from "./application/PrepareDrafts.js";
 import { ReviewDrafts } from "./application/ReviewDrafts.js";
+import { SendOutbox } from "./application/SendOutbox.js";
+import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
 import { argAfter, pickCommand } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
-import { loadEnv, readLlmConfig } from "./infrastructure/config/env.js";
+import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
+import { createSmtpMailSender } from "./infrastructure/email/SmtpMailSender.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
@@ -17,6 +21,7 @@ import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js
 import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
 const MARK_USAGE = 'Usage: npm start -- --mark <id> <status> ["note"]';
+const RESOLVE_USAGE = "Usage: npm start -- --outbox-resolve <id> sent|retry";
 
 const args = process.argv.slice(2);
 // Set again once .env is loaded, since LOG_LEVEL and DB_PATH may come from it.
@@ -121,6 +126,52 @@ try {
       }
       break;
     }
+    case "--send": {
+      // Settings and the resume are checked before connecting, so a typo stops the run before anything changes.
+      const config = readSendConfig();
+      const resume = checkResume(config.resumePath);
+      const summary = await new SendOutbox({
+        contacts,
+        sender: createSmtpMailSender(config.smtp),
+        settings: { from: { name: config.fromName, address: config.smtp.user }, resume, caps: config.caps, delay: config.delay },
+        clock: () => new Date(),
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        random: Math.random,
+        newId: randomUUID,
+        logger: new ConsoleLogger("send", logLevel),
+      }).execute();
+      if (summary.stoppedBy === "auth") process.exitCode = 1;
+      break;
+    }
+    case "--outbox":
+      printOutbox(await contacts.listOutbox(["pending", "sending", "failed"]));
+      break;
+    case "--outbox-resolve": {
+      const id = parseId(argAfter(args, "--outbox-resolve"), RESOLVE_USAGE);
+      const outcome = argAfter(args, "--outbox-resolve", 2);
+      if (outcome !== "sent" && outcome !== "retry") throw new Error(RESOLVE_USAGE);
+      await contacts.resolveOutbox(id, outcome, new Date());
+      console.log(`Outbox row ${id}: ${outcome}.`);
+      break;
+    }
+    case "--test-email": {
+      const address = argAfter(args, "--test-email");
+      if (address === undefined) throw new Error("Usage: npm start -- --test-email <address>");
+      const config = readSendConfig();
+      const resume = checkResume(config.resumePath);
+      const messageId = await new SendTestEmail({
+        sender: createSmtpMailSender(config.smtp),
+        settings: { from: { name: config.fromName, address: config.smtp.user }, resume, caps: config.caps, delay: config.delay },
+        clock: () => new Date(),
+        newId: randomUUID,
+        logger: new ConsoleLogger("send", logLevel),
+      }).execute(address);
+      console.log(
+        `Test e-mail sent to ${address.trim()} (Message-ID ${messageId}). ` +
+          "Open it in Gmail → ⋮ → Show original and check SPF, DKIM and DMARC say PASS.",
+      );
+      break;
+    }
     case null:
       await capture(repository);
       break;
@@ -179,6 +230,27 @@ function printContact(stored: StoredContact, history: Awaited<ReturnType<SqliteC
   for (const event of history) {
     console.log(`  ${event.at.toISOString().slice(0, 16).replace("T", " ")}  ${event.from ?? "—"} → ${event.to}${event.note ? `  ${event.note}` : ""}`);
   }
+}
+
+function printOutbox(rows: OutboxRow[]): void {
+  if (rows.length === 0) {
+    console.log("Nothing waiting in the outbox.");
+    return;
+  }
+  for (const row of rows) {
+    console.log(
+      [
+        `#${row.id}`.padEnd(5),
+        (row.status === "sending" ? "stuck" : row.status).padEnd(8),
+        `${row.attempts}x`.padEnd(3),
+        row.notBefore.toISOString().slice(0, 16).replace("T", " "),
+        row.to.padEnd(36),
+        row.subject.slice(0, 40).padEnd(40),
+        row.lastError ?? "",
+      ].join(" "),
+    );
+  }
+  console.log(`${rows.length} rows.`);
 }
 
 function printPosts(posts: Post[]): void {

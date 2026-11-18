@@ -22,10 +22,14 @@ npm start -- --contact <id>       # one contact: its posts and status history
 npm start -- --mark <id> <status> ["note"]  # change a contact's status
 npm start -- --prepare            # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
 npm start -- --review             # approve / edit / skip / never / quit each draft
-npm run outreach                  # prepare, then review (see Drafts and review)
+npm start -- --test-email <address>  # one test e-mail to yourself, to check SPF, DKIM and DMARC
+npm start -- --send               # send the approved e-mails, paced and capped (see Sending)
+npm start -- --outbox             # what is waiting, stuck or failed
+npm start -- --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
+npm run outreach                  # prepare, review, then send
 ```
 
-Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--send`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
+Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--follow-up`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
 
 **First run:** sign in with `npm start -- --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
@@ -58,13 +62,13 @@ E-mail outreach is being built in phases ([design](specs/008-email-outreach/desi
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
 - `--contacts [status]` lists them; `--contact <id>` shows one with its posts and every status change.
 - `--mark <id> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
-- `npm run outreach` chains the steps that exist so far and stops at the first failure: `--prepare` (which syncs first), then `--review`. Sending joins it in phase 010.
+- `npm run outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
 
 On the current data, 62 of the 91 saved offers contain an address (exactly the posts with the `email` signal), giving 61 contacts, since one recruiter posted twice. The other 29 offers have no address and are only reachable on LinkedIn.
 
 ## Settings (.env)
 
-Drafting needs an AI API key, and sending (phase 010) will need the mailbox password. Both live in a file named `.env` in the project folder. It is **git-ignored: never commit it or paste it anywhere.** Capture, contacts and `--mark` work without it.
+Drafting needs an AI API key, and sending needs the mailbox password. Both live in a file named `.env` in the project folder. It is **git-ignored: never commit it or paste it anywhere.** Capture, contacts and `--mark` work without it.
 
 1. Copy the example:
 
@@ -83,16 +87,32 @@ Drafting needs an AI API key, and sending (phase 010) will need the mailbox pass
    | `LLM_PROVIDER` | `anthropic` (the only adapter so far) | `--prepare` |
    | `LLM_MODEL` | `claude-haiku-5-5` (cheap and good enough for short e-mails) | `--prepare` |
    | `LLM_API_KEY` | A key from the [Anthropic Console](https://console.anthropic.com) → API keys | `--prepare` |
-   | `SMTP_HOST`, `SMTP_PORT` | `smtp.hostinger.com`, `465` | phase 010 |
-   | `SMTP_USER`, `SMTP_PASS` | Your Hostinger mailbox address and password. It is also the From address, so SPF, DKIM and DMARC pass | phase 010 |
-   | `MAIL_FROM_NAME` | The name shown next to the address | phase 010 |
-   | `RESUME_PATH` | The PDF to attach, e.g. `artifacts/resume.pdf` | phase 010 |
-   | `SEND_DAILY_CAP`, `SEND_HOURLY_CAP` | Sending limits (start low while the mailbox warms up) | phase 010 |
+   | `SMTP_HOST`, `SMTP_PORT` | Optional: default `smtp.hostinger.com`, `465` (TLS) | `--send`, `--test-email` |
+   | `SMTP_USER`, `SMTP_PASS` | Your Hostinger mailbox address and password. It is also the From address, so SPF, DKIM and DMARC pass | `--send`, `--test-email` |
+   | `MAIL_FROM_NAME` | The name shown next to the address | `--send`, `--test-email` |
+   | `RESUME_PATH` | The PDF to attach (at most 5 MB), e.g. `artifacts/resume.pdf` | `--send`, `--test-email` |
+   | `SEND_DAILY_CAP`, `SEND_HOURLY_CAP` | Optional: e-mails per rolling 24 h and per rolling hour, default `15` and `10` (start low while the mailbox warms up) | `--send` |
+   | `SEND_DELAY_MIN_S`, `SEND_DELAY_MAX_S` | Optional: seconds between two e-mails, picked at random in this range, default `30` and `90` | `--send` |
    | `DB_PATH` | Optional: another database file, e.g. a copy for testing | all commands |
 
 3. Check it: `npm start -- --prepare` reports the first missing key by name (`Missing LLM_API_KEY in .env…`), never its value. A wrong key gives `The AI provider rejected LLM_API_KEY. Check it in .env.`
 
 Values already set in the environment win over the file. If a key leaks, revoke it in the Anthropic Console (or change the mailbox password in hPanel) and put the new one in `.env`.
+
+### .env problems
+
+Every command checks `.env` before doing anything. A problem stops the run with one line and exit code 1, naming the line and key, never the value.
+
+| Message | Fix |
+| --- | --- |
+| `.env is saved as UTF-16…` | Windows tools sometimes save that way. Re-save it as UTF-8, e.g. `Get-Content .env \| Set-Content -Encoding utf8 .env.new; Move-Item -Force .env.new .env` in PowerShell, or pick UTF-8 in Notepad's Save As |
+| `Line N is not KEY=value.` | A stray word, a missing `=`, or a key with a space or starting with a digit. Fix or delete that line; comments start with `#` |
+| `Line N: the value of KEY has no closing quote.` | Add the closing `"`, `'` or `` ` `` |
+| `Could not read .env: EISDIR.` (or another code) | `.env` is a folder, or locked. It must be a plain file |
+| `Missing SMTP_PASS in .env…` | The command needs that key; see the table above |
+| `SMTP_PORT must be a whole number…`, `SEND_DAILY_CAP must be…` | Use a plain number, e.g. `465`, `15` |
+
+Two things are only warnings, and the run goes on: a key set twice (`KEY is set twice; the last value is used.`) and an unknown key (`LLM_APIKEY: unknown setting. Did you mean LLM_API_KEY?`), which usually means a typo that would otherwise show up later as "missing".
 
 ## Profile
 
@@ -122,13 +142,38 @@ An AI error (no credit, a refusal, a network problem) stops the run; the drafts 
 
 | Key | Does |
 | --- | --- |
-| `a` | approve: the e-mail goes into the outbox, ready for phase 010 to send |
+| `a` | approve: the e-mail goes into the outbox, ready for `--send` |
 | `e` | edit in `$EDITOR` (Notepad on Windows); you can change `To:`, `Subject:` and the body. Press Enter in the terminal when the file is saved |
 | `s` | skip this contact |
 | `n` | never contact this address |
 | `q` | stop; the remaining drafts wait for the next review |
 
-If an edited address belongs to another contact, or isn't valid, the approval is refused with the reason and you are asked again. **Nothing is sent in this phase.**
+If an edited address belongs to another contact, or isn't valid, the approval is refused with the reason and you are asked again. Review never sends anything; `--send` does ([spec 010](specs/010-sending/spec.md)).
+
+## Sending
+
+**Test first.** Before the first real batch, send yourself one e-mail:
+
+```powershell
+npm start -- --test-email you@gmail.com
+```
+
+It goes through the same mailbox, with the resume attached, but is not stored in the outbox. Open it in Gmail → ⋮ → **Show original** and check that SPF, DKIM and DMARC all say **PASS**. If one doesn't, fix the mailbox's DNS records in hPanel before sending to anyone; otherwise your e-mails land in spam.
+
+**Send.** `npm start -- --send` logs in, then sends the approved e-mails one at a time, oldest first: one recipient each (no Cc, no Bcc), plain text, with the resume. It waits a random 30–90 seconds between two e-mails and stops at the caps, counted over the last hour and the last 24 hours, including earlier runs. It prints one line per e-mail (outbox id, recipient domain, server code) and a summary, then **exits**; run it again later for the rest.
+
+```
+INFO  [send] E-mail sent outboxId=4 domain=acme.io code=250
+INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hourly-cap
+```
+
+- **Warm-up.** A new mailbox that suddenly sends many e-mails gets flagged. In the first week keep `SEND_DAILY_CAP` around 5–10, then raise it slowly.
+- **Failures.** A temporary failure (a 4xx reply, a timeout) is retried after 5 minutes, then 30; the third becomes `failed`. A permanent one (5xx, e.g. no such address) is `failed` at once. A rejected login stops the run with exit code 1 and changes nothing.
+- **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the mailbox's Sent folder, then run `--outbox-resolve <id> sent` if it went, or `--outbox-resolve <id> retry` to send it again. `retry` also re-queues a `failed` e-mail.
+- **Changing your mind.** `--mark <id> drafted` on a queued contact puts its e-mail back into review; any other move (e.g. `do_not_contact`) cancels it. An e-mail being sent can't be moved until it is settled.
+- `--outbox` lists what is waiting (`pending`), `stuck` and `failed`, with the attempts and the last error.
+
+**On a timetable.** To send a batch every morning on Windows, create a Task Scheduler task that runs `npm start -- --send` in the project folder (Action: Start a program, `npm.cmd`, arguments `start -- --send`, Start in: the project path). The caps still apply, so a task that runs more often than needed sends nothing extra.
 
 ## Logging
 
@@ -157,7 +202,7 @@ A failed run logs the error and exits with code 1.
 | `npm run typecheck` | Type-check with `tsc --noEmit`    |
 | `npm run check:classifier` | Compare the job-offer rule with `data/labels.json` |
 | `npm run sql -- <file.sql> [db]` | Run a SQL file read-only and print the rows (default db: `data/posts.db`) |
-| `npm run outreach`  | Prepare drafts (syncing contacts first), then review them |
+| `npm run outreach`  | Prepare drafts (syncing contacts first), review them, then send the approved ones |
 
 ## Project structure
 
@@ -181,12 +226,17 @@ src/
     buildEmailPrompt.ts            The provider-neutral prompt for one e-mail
     checkEmailStyle.ts             The plain-style rules (phrase lists in emailStyleRules.ts)
     messageText.ts                 The To:/Subject:/body text used when editing a draft
+    sending.ts                     Retry backoff, send caps, the pause between e-mails, Message-IDs
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new ones
     SyncContacts.ts                Use case: one contact per address in the saved offers
     MarkContact.ts                 Use case: change a contact's status
     PrepareDrafts.ts               Use case: an AI-written draft for every new contact
     ReviewDrafts.ts                Use case: approve, edit, skip or block each draft
+    SendOutbox.ts                  Use case: send the due e-mails within the caps, with retries
+    SendTestEmail.ts               Use case: one test e-mail to check the mailbox setup
+    Pacing.ts                      Clock, sleep and random, injected so sending can be tested
+    MailSender.ts                  Port: delivers one e-mail; failures say temporary, permanent or auth
     ContactRepository.ts           Port: where contacts, their history and outbox rows are stored
     EmailWriter.ts                 Port: writes one e-mail from a prompt (any AI provider)
     ProfileSource.ts               Port: where the profile text comes from
@@ -196,7 +246,9 @@ src/
     Logger.ts                      Port: where the app reports what it is doing
   infrastructure/                  One folder per external concern
     browser/browser.ts             Launches Chromium (headless or headed) with a persistent profile
-    config/env.ts                  Loads .env and reads the AI settings
+    config/env.ts                  Loads .env and reads the AI and sending settings, checks the resume
+    config/envFile.ts              Finds problems in the .env text (UTF-16, broken lines, typos in keys)
+    email/                         SmtpMailSender (nodemailer, TLS on 465) and smtpErrors (reply codes → failure kind)
     llm/                           AnthropicEmailWriter (the only Anthropic-specific code) and the provider factory
     profile/FileProfileSource.ts   Reads data/profile.md
     terminal/TerminalDraftReviewer.ts  The interactive review prompt and editor
@@ -219,5 +271,5 @@ sql/
 ## Notes
 
 - `.browser-profile/` holds your LinkedIn session cookies. It is git-ignored; never commit or share it.
-- `.env` holds your API key (and later the mailbox password). It is git-ignored; never commit or share it.
+- `.env` holds your API key and the mailbox password. It is git-ignored; never commit or share it.
 - Automating LinkedIn may violate its Terms of Service. Use responsibly and at your own risk.

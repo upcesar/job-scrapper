@@ -1,6 +1,6 @@
 # 010 – Sending through the outbox
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-11-18
 - **Design:** phase 3 of [../008-email-outreach/design.md](../008-email-outreach/design.md). Builds on the outbox rows written by [spec 009](../009-ai-drafts/spec.md).
 
