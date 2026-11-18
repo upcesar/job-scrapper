@@ -7,8 +7,15 @@ export interface ReclassifySummary {
   jobOffers: number;
 }
 
+export interface StoredPost {
+  id: number;
+  post: Post;
+}
+
 /** Port: where captured posts are stored. */
 export interface PostRepository {
+  /** Every stored post with its database id, oldest first (spec 008). */
+  findAllWithIds(): Promise<StoredPost[]>;
   save(post: Post): Promise<SaveResult>;
   search(keywords: string): Promise<Post[]>;
   /** Every stored post, newest first. */

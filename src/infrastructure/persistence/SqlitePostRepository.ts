@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { PostRepository, ReclassifySummary, SaveResult } from "../../application/PostRepository.js";
+import type { PostRepository, ReclassifySummary, SaveResult, StoredPost } from "../../application/PostRepository.js";
 import { classifyPost } from "../../domain/classifyPost.js";
 import { Post } from "../../domain/Post.js";
 import { isNearDuplicate } from "../../domain/nearDuplicate.js";
@@ -200,6 +200,11 @@ export class SqlitePostRepository implements PostRepository {
       .all(phrase) as unknown as PostRow[];
 
     return rows.map(toPost);
+  }
+
+  async findAllWithIds(): Promise<StoredPost[]> {
+    const rows = this.db.prepare("SELECT * FROM posts ORDER BY id").all() as unknown as (PostRow & { id: number })[];
+    return rows.map((row) => ({ id: row.id, post: toPost(row) }));
   }
 
   async findAll(): Promise<Post[]> {
