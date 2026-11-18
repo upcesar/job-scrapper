@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import Anthropic from "@anthropic-ai/sdk";
+import { AnthropicEmailWriter } from "./AnthropicEmailWriter.js";
+
+const prompt = { system: "Write plainly.", user: "Post: hiring" };
+
+/** A client whose messages.create records the request and answers with `reply` (or throws it). */
+function stubClient(reply: unknown) {
+  const requests: Record<string, any>[] = [];
+  const client = {
+    messages: {
+      async create(request: Record<string, any>) {
+        requests.push(request);
+        if (reply instanceof Error) throw reply;
+        return reply;
+      },
+    },
+  } as unknown as Anthropic;
+  return { client, requests };
+}
+
+const response = (text: string, stop_reason = "end_turn") => ({
+  stop_reason,
+  content: [{ type: "text", text }],
+  usage: { input_tokens: 1200, output_tokens: 300 },
+});
+
+test("sends the prompt with JSON output and low effort", async () => {
+  const { client, requests } = stubClient(response('{"subject":"S","body":"B"}'));
+
+  await new AnthropicEmailWriter("m", client).write(prompt);
+
+  const [request] = requests;
+  assert.equal(request?.model, "m");
+  assert.equal(request?.system, prompt.system);
+  assert.deepEqual(request?.messages, [{ role: "user", content: prompt.user }]);
+  assert.equal(request?.output_config.effort, "low");
+  assert.equal(request?.output_config.format.type, "json_schema");
+  assert.deepEqual(request?.output_config.format.schema.required, ["subject", "body"]);
+});
+
+test("returns subject, body and token counts", async () => {
+  const { client } = stubClient(response('{"subject":"S","body":"B"}'));
+
+  assert.deepEqual(await new AnthropicEmailWriter("m", client).write(prompt), {
+    subject: "S",
+    body: "B",
+    inputTokens: 1200,
+    outputTokens: 300,
+  });
+});
+
+test("a refusal is explained", async () => {
+  const { client } = stubClient(response("", "refusal"));
+  await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), {
+    message: "The AI declined to write this e-mail.",
+  });
+});
+
+test("a cut-off reply is explained", async () => {
+  const { client } = stubClient(response('{"subject":"S","bo', "max_tokens"));
+  await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), { message: "The AI's reply was cut off." });
+});
+
+for (const text of ["not json", '{"subject":1}', '{"subject":"S"}']) {
+  test(`an unexpected reply is explained: ${text}`, async () => {
+    const { client } = stubClient(response(text));
+    await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), {
+      message: "The AI replied in an unexpected format.",
+    });
+  });
+}
+
+test("explains a rejected key", async () => {
+  const { client } = stubClient(new Anthropic.AuthenticationError(401, undefined, "invalid x-api-key", new Headers()));
+  await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), {
+    message: "The AI provider rejected LLM_API_KEY. Check it in .env.",
+  });
+});
+
+test("other errors pass through", async () => {
+  const { client } = stubClient(new Error("network down"));
+  await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), { message: "network down" });
+});
