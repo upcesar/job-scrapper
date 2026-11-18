@@ -1,16 +1,25 @@
 import { CapturePosts } from "./application/CapturePosts.js";
 import type { StoredContact } from "./application/ContactRepository.js";
 import { MarkContact, parseContactStatus } from "./application/MarkContact.js";
+import { PrepareDrafts } from "./application/PrepareDrafts.js";
+import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SyncContacts } from "./application/SyncContacts.js";
 import { argAfter, pickCommand } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
+import { loadEnv, readLlmConfig } from "./infrastructure/config/env.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
+import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
 import { SqliteContactRepository } from "./infrastructure/persistence/SqliteContactRepository.js";
 import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRepository.js";
+import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
+import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
-const DB_PATH = "data/posts.db";
+// Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).
+loadEnv();
+
+const DB_PATH = process.env.DB_PATH?.trim() || "data/posts.db";
 const MARK_USAGE = 'Usage: npm start -- --mark <id> <status> ["note"]';
 
 const args = process.argv.slice(2);
@@ -71,6 +80,31 @@ try {
         argAfter(args, "--mark", 3),
       );
       console.log(`Contact ${result.id} ${result.email}: ${result.from} → ${result.to}`);
+      break;
+    }
+    case "--prepare": {
+      // Read the settings first, so a missing key stops the run before anything changes.
+      const writer = createEmailWriter(readLlmConfig());
+      await new SyncContacts(repository, contacts, new ConsoleLogger("contacts", logLevel)).execute();
+      await new PrepareDrafts(
+        contacts,
+        repository,
+        new FileProfileSource(),
+        writer,
+        new ConsoleLogger("drafts", logLevel),
+      ).execute();
+      break;
+    }
+    case "--review": {
+      const reviewer = new TerminalDraftReviewer();
+      try {
+        const summary = await new ReviewDrafts(contacts, reviewer, new ConsoleLogger("review", logLevel)).execute();
+        if (summary.approved + summary.skipped + summary.never + summary.remaining === 0) {
+          console.log("No drafts to review. Run `npm start -- --prepare` first.");
+        }
+      } finally {
+        reviewer.close();
+      }
       break;
     }
     case null:

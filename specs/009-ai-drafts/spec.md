@@ -1,6 +1,6 @@
 # 009 – AI-written drafts and review
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-11-18
 - **Design:** phase 2 of [../008-email-outreach/design.md](../008-email-outreach/design.md). This spec replaces that design's template-based drafting.
 

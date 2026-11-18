@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "check:classifier": "tsx scripts/check-classifier.ts",
     "sql": "tsx scripts/run-sql.ts",
-    "outreach": "tsx src/main.ts --sync-contacts && tsx src/main.ts --contacts new"
+    "outreach": "tsx src/main.ts --prepare && tsx src/main.ts --review"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

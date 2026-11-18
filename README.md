@@ -20,10 +20,12 @@ npm start -- --sync-contacts      # one contact per e-mail address in the saved 
 npm start -- --contacts [status]  # list contacts, optionally only one status
 npm start -- --contact <id>       # one contact: its posts and status history
 npm start -- --mark <id> <status> ["note"]  # change a contact's status
-npm run outreach                  # the outreach steps in order (see Contacts)
+npm start -- --prepare            # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
+npm start -- --review             # approve / edit / skip / never / quit each draft
+npm run outreach                  # prepare, then review (see Drafts and review)
 ```
 
-Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--prepare`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
+Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--send`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
 
 **First run:** sign in with `npm start -- --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
@@ -56,9 +58,77 @@ E-mail outreach is being built in phases ([design](specs/008-email-outreach/desi
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
 - `--contacts [status]` lists them; `--contact <id>` shows one with its posts and every status change.
 - `--mark <id> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
-- `npm run outreach` chains the steps that exist so far and stops at the first failure. Today that is sync, then the list of `new` contacts; drafting, review and sending join it in later phases.
+- `npm run outreach` chains the steps that exist so far and stops at the first failure: `--prepare` (which syncs first), then `--review`. Sending joins it in phase 010.
 
 On the current data, 62 of the 91 saved offers contain an address (exactly the posts with the `email` signal), giving 61 contacts, since one recruiter posted twice. The other 29 offers have no address and are only reachable on LinkedIn.
+
+## Settings (.env)
+
+Drafting needs an AI API key, and sending (phase 010) will need the mailbox password. Both live in a file named `.env` in the project folder. It is **git-ignored: never commit it or paste it anywhere.** Capture, contacts and `--mark` work without it.
+
+1. Copy the example:
+
+   ```powershell
+   Copy-Item .env.example .env     # PowerShell
+   ```
+
+   ```bash
+   cp .env.example .env            # bash
+   ```
+
+2. Fill in the values:
+
+   | Key | What to put | Needed by |
+   | --- | --- | --- |
+   | `LLM_PROVIDER` | `anthropic` (the only adapter so far) | `--prepare` |
+   | `LLM_MODEL` | `claude-haiku-5-5` (cheap and good enough for short e-mails) | `--prepare` |
+   | `LLM_API_KEY` | A key from the [Anthropic Console](https://console.anthropic.com) → API keys | `--prepare` |
+   | `SMTP_HOST`, `SMTP_PORT` | `smtp.hostinger.com`, `465` | phase 010 |
+   | `SMTP_USER`, `SMTP_PASS` | Your Hostinger mailbox address and password. It is also the From address, so SPF, DKIM and DMARC pass | phase 010 |
+   | `MAIL_FROM_NAME` | The name shown next to the address | phase 010 |
+   | `RESUME_PATH` | The PDF to attach, e.g. `artifacts/resume.pdf` | phase 010 |
+   | `SEND_DAILY_CAP`, `SEND_HOURLY_CAP` | Sending limits (start low while the mailbox warms up) | phase 010 |
+   | `DB_PATH` | Optional: another database file, e.g. a copy for testing | all commands |
+
+3. Check it: `npm start -- --prepare` reports the first missing key by name (`Missing LLM_API_KEY in .env…`), never its value. A wrong key gives `The AI provider rejected LLM_API_KEY. Check it in .env.`
+
+Values already set in the environment win over the file. If a key leaks, revoke it in the Anthropic Console (or change the mailbox password in hPanel) and put the new one in `.env`.
+
+## Profile
+
+The AI only knows what you write in `data/profile.md` (git-ignored, like the rest of `data/`). Copy the sample and replace its fictional person with yourself:
+
+```powershell
+Copy-Item profile.example.md data/profile.md     # PowerShell
+```
+
+```bash
+cp profile.example.md data/profile.md            # bash
+```
+
+Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `## Location` (with `City:`, `Country:` and `Time zone:` lines) and `## Signature`. Only these facts are used, so anything you leave out is never claimed. The city and country are mentioned only when a post asks about time zones or working hours. The signature is added to every e-mail exactly as written. Rates, visas and your address are never mentioned.
+
+## Drafts and review
+
+`npm start -- --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
+
+- is written in the post's language (English, Portuguese or Spanish, detected when the post was saved; unclear posts count as English);
+- is checked for anything that reads as machine-written or breaks a rule: emojis, dashes, curly quotes, Markdown, `[placeholders]`, stock phrases, pay or visa talk, the city when the post doesn't care about time zones, a body outside 60–150 words or a subject over 60 characters. A draft that fails gets one retry with the problems listed; if it still fails, it is kept with **warnings** for you to fix in review;
+- costs about 0.05 cents with Claude Haiku (the totals are logged as `inputTokens` and `outputTokens`).
+
+An AI error (no credit, a refusal, a network problem) stops the run; the drafts already written are kept, and running `--prepare` again continues with the rest.
+
+`npm start -- --review` shows each draft (address, name, language, post link, warnings, subject and body) and asks:
+
+| Key | Does |
+| --- | --- |
+| `a` | approve: the e-mail goes into the outbox, ready for phase 010 to send |
+| `e` | edit in `$EDITOR` (Notepad on Windows); you can change `To:`, `Subject:` and the body. Press Enter in the terminal when the file is saved |
+| `s` | skip this contact |
+| `n` | never contact this address |
+| `q` | stop; the remaining drafts wait for the next review |
+
+If an edited address belongs to another contact, or isn't valid, the approval is refused with the reason and you are asked again. **Nothing is sent in this phase.**
 
 ## Logging
 
@@ -87,7 +157,7 @@ A failed run logs the error and exits with code 1.
 | `npm run typecheck` | Type-check with `tsc --noEmit`    |
 | `npm run check:classifier` | Compare the job-offer rule with `data/labels.json` |
 | `npm run sql -- <file.sql> [db]` | Run a SQL file read-only and print the rows (default db: `data/posts.db`) |
-| `npm run outreach`  | Sync contacts, then list the `new` ones |
+| `npm run outreach`  | Prepare drafts (syncing contacts first), then review them |
 
 ## Project structure
 
@@ -105,16 +175,31 @@ src/
     classifyPost.ts                Decides whether a post is a job offer, and why
     extractEmails.ts               Finds the e-mail addresses in a post
     Contact.ts                     A person to e-mail, with the allowed status moves
+    detectLanguage.ts              en / pt / es from common words (word lists in languageWords.ts)
+    mentionsTimeZone.ts            Whether a post cares about time zones
+    Profile.ts                     Parses data/profile.md
+    buildEmailPrompt.ts            The provider-neutral prompt for one e-mail
+    checkEmailStyle.ts             The plain-style rules (phrase lists in emailStyleRules.ts)
+    messageText.ts                 The To:/Subject:/body text used when editing a draft
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new ones
     SyncContacts.ts                Use case: one contact per address in the saved offers
     MarkContact.ts                 Use case: change a contact's status
-    ContactRepository.ts           Port: where contacts and their history are stored
+    PrepareDrafts.ts               Use case: an AI-written draft for every new contact
+    ReviewDrafts.ts                Use case: approve, edit, skip or block each draft
+    ContactRepository.ts           Port: where contacts, their history and outbox rows are stored
+    EmailWriter.ts                 Port: writes one e-mail from a prompt (any AI provider)
+    ProfileSource.ts               Port: where the profile text comes from
+    DraftReviewer.ts               Port: shows a draft and returns the decision
     SearchPage.ts                  Port: a job board search page that yields posts
     PostRepository.ts              Port: where captured posts are stored
     Logger.ts                      Port: where the app reports what it is doing
   infrastructure/                  One folder per external concern
     browser/browser.ts             Launches Chromium (headless or headed) with a persistent profile
+    config/env.ts                  Loads .env and reads the AI settings
+    llm/                           AnthropicEmailWriter (the only Anthropic-specific code) and the provider factory
+    profile/FileProfileSource.ts   Reads data/profile.md
+    terminal/TerminalDraftReviewer.ts  The interactive review prompt and editor
     linkedin/                      Everything LinkedIn-specific
       LinkedInSearchPage.ts        Playwright implementation of SearchPage: login wall, scrolling, reading post boxes
       linkedInPostBox.ts           Parses a raw post box into a Post (time, counts, links)
@@ -123,7 +208,7 @@ src/
       ConsoleLogger.ts             Levelled key=value logs on stderr (LOG_LEVEL)
     persistence/
       SqlitePostRepository.ts      SQLite implementation of PostRepository (FTS5 search, list all, duplicate cleanup)
-      SqliteContactRepository.ts   SQLite implementation of ContactRepository (same database file)
+      SqliteContactRepository.ts   SQLite implementation of ContactRepository, incl. the outbox (same database file)
 scripts/                           Dev tools, not part of the app
   check-classifier.ts              Compares the job-offer rule with data/labels.json
   run-sql.ts                       Runs a .sql file read-only and prints the rows
@@ -134,4 +219,5 @@ sql/
 ## Notes
 
 - `.browser-profile/` holds your LinkedIn session cookies. It is git-ignored; never commit or share it.
+- `.env` holds your API key (and later the mailbox password). It is git-ignored; never commit or share it.
 - Automating LinkedIn may violate its Terms of Service. Use responsibly and at your own risk.

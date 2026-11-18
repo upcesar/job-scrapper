@@ -24,7 +24,7 @@ test("two commands stop the run", () => {
 });
 
 test("an unknown flag stops the run instead of being ignored", () => {
-  assert.throws(() => pickCommand(["--sync-contacts", "--prepare"]), { message: "Unknown option --prepare." });
+  assert.throws(() => pickCommand(["--sync-contacts", "--send"]), { message: "Unknown option --send." });
 });
 
 test("a mistyped command does not fall through to a LinkedIn capture", () => {

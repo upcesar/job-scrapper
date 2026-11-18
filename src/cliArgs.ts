@@ -8,6 +8,8 @@ export const COMMAND_FLAGS = [
   "--contacts",
   "--contact",
   "--mark",
+  "--prepare",
+  "--review",
 ] as const;
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];

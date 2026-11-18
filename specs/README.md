@@ -37,3 +37,4 @@ specs/
 | 006 | [Classify job offers](006-classify-job-offers/spec.md) | Implemented |
 | 007 | [Store only job offers](007-store-only-job-offers/spec.md) | Implemented |
 | 008 | [Email outreach: contacts](008-email-outreach/spec.md) ([design](008-email-outreach/design.md)) | Implemented |
+| 009 | [Email outreach: AI-written drafts](009-ai-drafts/spec.md) | Implemented |
