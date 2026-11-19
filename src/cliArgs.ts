@@ -10,6 +10,7 @@ export const COMMAND_FLAGS = [
   "--mark",
   "--prepare",
   "--review",
+  "--approve-all",
   "--send",
   "--outbox",
   "--outbox-resolve",
@@ -80,6 +81,7 @@ Drafts (need .env)
   npm start -- --test-llm                  send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
   npm start -- --prepare                   sync contacts, then have the AI draft an e-mail for each new one
   npm start -- --review                    approve, edit, skip or never each draft
+  npm start -- --approve-all               approve every draft as written (drafts with warnings stay for --review)
 
 Sending (need .env)
   npm start -- --test-email <address>      one test e-mail to yourself, to check SPF, DKIM and DMARC

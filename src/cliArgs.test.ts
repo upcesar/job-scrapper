@@ -75,3 +75,7 @@ test("the help lists every command and modifier", () => {
 test("--test-llm is a command", () => {
   assert.equal(pickCommand(["--test-llm"]), "--test-llm");
 });
+
+test("--approve-all is a command", () => {
+  assert.equal(pickCommand(["--approve-all"]), "--approve-all");
+});

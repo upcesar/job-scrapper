@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ApproveAllDrafts } from "./application/ApproveAllDrafts.js";
 import { CapturePosts } from "./application/CapturePosts.js";
 import type { OutboxRow, StoredContact } from "./application/ContactRepository.js";
 import { MarkContact, parseContactStatus } from "./application/MarkContact.js";
@@ -136,6 +137,9 @@ try {
       }
       break;
     }
+    case "--approve-all":
+      await new ApproveAllDrafts(contacts, newLogger("review")).execute();
+      break;
     case "--send": {
       // Settings and the resume are checked before connecting, so a typo stops the run before anything changes.
       const config = readSendConfig();
