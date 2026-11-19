@@ -71,3 +71,7 @@ test("the help lists every command and modifier", () => {
     assert.ok(HELP_TEXT.includes(flag), `help is missing ${flag}`);
   }
 });
+
+test("--test-llm is a command", () => {
+  assert.equal(pickCommand(["--test-llm"]), "--test-llm");
+});

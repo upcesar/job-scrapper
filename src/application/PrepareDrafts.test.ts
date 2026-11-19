@@ -46,6 +46,9 @@ function fakeWriter(replies: (WrittenEmail | Error)[]) {
       if (reply instanceof Error) throw reply;
       return reply;
     },
+    async ping() {
+      throw new Error("not used here");
+    },
   };
   return { writer, prompts, replies };
 }

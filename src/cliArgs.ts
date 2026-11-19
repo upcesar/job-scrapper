@@ -14,6 +14,7 @@ export const COMMAND_FLAGS = [
   "--outbox",
   "--outbox-resolve",
   "--test-email",
+  "--test-llm",
 ] as const;
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
@@ -76,6 +77,7 @@ Contacts
   npm start -- --mark <id> <status> ["note"]  change a contact's status
 
 Drafts (need .env)
+  npm start -- --test-llm                  send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
   npm start -- --prepare                   sync contacts, then have the AI draft an e-mail for each new one
   npm start -- --review                    approve, edit, skip or never each draft
 

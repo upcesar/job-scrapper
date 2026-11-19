@@ -83,3 +83,24 @@ test("other errors pass through", async () => {
   const { client } = stubClient(new Error("network down"));
   await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), { message: "network down" });
 });
+
+test("ping sends one short message and returns the reply with token counts", async () => {
+  const { client, requests } = stubClient(response("Hello there!"));
+
+  const result = await new AnthropicEmailWriter("m", client).ping("Hi");
+
+  assert.deepEqual(result, { reply: "Hello there!", inputTokens: 1200, outputTokens: 300 });
+  const [request] = requests;
+  assert.equal(request?.model, "m");
+  assert.equal(request?.max_tokens, 64);
+  assert.deepEqual(request?.messages, [{ role: "user", content: "Hi" }]);
+  assert.equal(request?.output_config, undefined);
+  assert.equal(request?.thinking, undefined);
+});
+
+test("ping explains a rejected key", async () => {
+  const { client } = stubClient(new Anthropic.AuthenticationError(401, undefined, "invalid x-api-key", new Headers()));
+  await assert.rejects(new AnthropicEmailWriter("m", client).ping("Hi"), {
+    message: "The AI provider rejected LLM_API_KEY. Check it in .env.",
+  });
+});

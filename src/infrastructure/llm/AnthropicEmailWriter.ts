@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { EmailWriter, WrittenEmail } from "../../application/EmailWriter.js";
+import type { EmailWriter, LlmPing, WrittenEmail } from "../../application/EmailWriter.js";
 import type { EmailPrompt } from "../../domain/buildEmailPrompt.js";
 
 /** Plenty for a 150-word e-mail in JSON; a reply that hits it is treated as cut off. */
 const MAX_TOKENS = 4000;
+/** A greeting needs a sentence at most; the cap keeps the check at a fraction of a cent. */
+const PING_MAX_TOKENS = 64;
 
 const EMAIL_SCHEMA = {
   type: "object",
@@ -20,21 +22,13 @@ export class AnthropicEmailWriter implements EmailWriter {
   ) {}
 
   async write(prompt: EmailPrompt): Promise<WrittenEmail> {
-    let response: Anthropic.Message;
-    try {
-      response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: MAX_TOKENS,
-        system: prompt.system,
-        messages: [{ role: "user", content: prompt.user }],
-        output_config: { effort: "low", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
-      });
-    } catch (error) {
-      if (error instanceof Anthropic.AuthenticationError) {
-        throw new Error("The AI provider rejected LLM_API_KEY. Check it in .env.");
-      }
-      throw error;
-    }
+    const response = await this.create({
+      model: this.model,
+      max_tokens: MAX_TOKENS,
+      system: prompt.system,
+      messages: [{ role: "user", content: prompt.user }],
+      output_config: { effort: "low", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
+    });
 
     if (response.stop_reason === "refusal") throw new Error("The AI declined to write this e-mail.");
     if (response.stop_reason === "max_tokens" || response.stop_reason === "model_context_window_exceeded") {
@@ -48,6 +42,30 @@ export class AnthropicEmailWriter implements EmailWriter {
       inputTokens: response.usage.input_tokens,
       outputTokens: response.usage.output_tokens,
     };
+  }
+
+  async ping(text: string): Promise<LlmPing> {
+    const response = await this.create({
+      model: this.model,
+      max_tokens: PING_MAX_TOKENS,
+      messages: [{ role: "user", content: text }],
+    });
+    return {
+      reply: response.content.find((block) => block.type === "text")?.text.trim() ?? "",
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    };
+  }
+
+  private async create(request: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+    try {
+      return await this.client.messages.create(request);
+    } catch (error) {
+      if (error instanceof Anthropic.AuthenticationError) {
+        throw new Error("The AI provider rejected LLM_API_KEY. Check it in .env.");
+      }
+      throw error;
+    }
   }
 }
 

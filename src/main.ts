@@ -178,6 +178,13 @@ try {
       );
       break;
     }
+    case "--test-llm": {
+      const config = readLlmConfig();
+      const ping = await createEmailWriter(config).ping("Hello! Reply with one short sentence.");
+      console.log(`${config.provider} ${config.model} replied: ${ping.reply || "(empty reply)"}`);
+      console.log(`Tokens: ${ping.inputTokens} in, ${ping.outputTokens} out.`);
+      break;
+    }
     case null:
       await capture(repository);
       break;

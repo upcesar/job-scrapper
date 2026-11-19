@@ -20,6 +20,7 @@ npm start -- --sync-contacts      # one contact per e-mail address in the saved 
 npm start -- --contacts [status]  # list contacts, optionally only one status
 npm start -- --contact <id>       # one contact: its posts and status history
 npm start -- --mark <id> <status> ["note"]  # change a contact's status
+npm start -- --test-llm           # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
 npm start -- --prepare            # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
 npm start -- --review             # approve / edit / skip / never / quit each draft
 npm start -- --test-email <address>  # one test e-mail to yourself, to check SPF, DKIM and DMARC
