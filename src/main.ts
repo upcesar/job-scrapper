@@ -15,6 +15,7 @@ import { createSmtpMailSender } from "./infrastructure/email/SmtpMailSender.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
+import { logFilePath, stderrAndFile } from "./infrastructure/logging/fileLog.js";
 import { SqliteContactRepository } from "./infrastructure/persistence/SqliteContactRepository.js";
 import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRepository.js";
 import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
@@ -26,7 +27,10 @@ const RESOLVE_USAGE = "Usage: npm start -- --outbox-resolve <id> sent|retry";
 const args = process.argv.slice(2);
 // Set again once .env is loaded, since LOG_LEVEL and DB_PATH may come from it.
 let logLevel = parseLogLevel(process.env.LOG_LEVEL);
-let logger = new ConsoleLogger("main", logLevel);
+// Every line also goes to logs/<UTC date>.txt (git-ignored), so a past run can be read back.
+const writeLog = stderrAndFile(logFilePath("logs", new Date()));
+const newLogger = (scope: string) => new ConsoleLogger(scope, logLevel, writeLog);
+let logger = newLogger("main");
 let DB_PATH = "data/posts.db";
 
 /** Every failure ends the same way: one line, the stack only at debug level, exit code 1 (spec 010). */
@@ -48,7 +52,7 @@ try {
   // Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).
   const envWarnings = loadEnv();
   logLevel = parseLogLevel(process.env.LOG_LEVEL);
-  logger = new ConsoleLogger("main", logLevel);
+  logger = newLogger("main");
   for (const problem of envWarnings) logger.warn(".env warning", { problem });
   DB_PATH = process.env.DB_PATH?.trim() || "data/posts.db";
 
@@ -81,7 +85,7 @@ try {
       break;
     }
     case "--sync-contacts":
-      await new SyncContacts(repository, contacts, new ConsoleLogger("contacts", logLevel)).execute();
+      await new SyncContacts(repository, contacts, newLogger("contacts")).execute();
       break;
     case "--contacts": {
       const filter = argAfter(args, "--contacts");
@@ -99,7 +103,7 @@ try {
       const id = parseId(argAfter(args, "--mark"), MARK_USAGE);
       const status = argAfter(args, "--mark", 2);
       if (status === undefined) throw new Error(MARK_USAGE);
-      const result = await new MarkContact(contacts, new ConsoleLogger("contacts", logLevel)).execute(
+      const result = await new MarkContact(contacts, newLogger("contacts")).execute(
         id,
         status,
         argAfter(args, "--mark", 3),
@@ -110,20 +114,20 @@ try {
     case "--prepare": {
       // Read the settings first, so a missing key stops the run before anything changes.
       const writer = createEmailWriter(readLlmConfig());
-      await new SyncContacts(repository, contacts, new ConsoleLogger("contacts", logLevel)).execute();
+      await new SyncContacts(repository, contacts, newLogger("contacts")).execute();
       await new PrepareDrafts(
         contacts,
         repository,
         new FileProfileSource(),
         writer,
-        new ConsoleLogger("drafts", logLevel),
+        newLogger("drafts"),
       ).execute();
       break;
     }
     case "--review": {
       const reviewer = new TerminalDraftReviewer();
       try {
-        const summary = await new ReviewDrafts(contacts, reviewer, new ConsoleLogger("review", logLevel)).execute();
+        const summary = await new ReviewDrafts(contacts, reviewer, newLogger("review")).execute();
         if (summary.approved + summary.skipped + summary.never + summary.remaining === 0) {
           console.log("No drafts to review. Run `npm start -- --prepare` first.");
         }
@@ -144,7 +148,7 @@ try {
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         random: Math.random,
         newId: randomUUID,
-        logger: new ConsoleLogger("send", logLevel),
+        logger: newLogger("send"),
       }).execute();
       if (summary.stoppedBy === "auth") process.exitCode = 1;
       break;
@@ -170,7 +174,7 @@ try {
         settings: { from: { name: config.fromName, address: config.smtp.user }, resume, caps: config.caps, delay: config.delay },
         clock: () => new Date(),
         newId: randomUUID,
-        logger: new ConsoleLogger("send", logLevel),
+        logger: newLogger("send"),
       }).execute(address);
       console.log(
         `Test e-mail sent to ${address.trim()} (Message-ID ${messageId}). ` +
@@ -202,8 +206,8 @@ async function capture(repository: SqlitePostRepository): Promise<void> {
   const context = await launchBrowser({ headless });
   try {
     const page = context.pages()[0] ?? (await context.newPage());
-    const searchPage = new LinkedInSearchPage(page, new ConsoleLogger("linkedin", logLevel), { waitForLogin: !headless });
-    const summary = await new CapturePosts(searchPage, repository, new ConsoleLogger("capture", logLevel)).execute(keywords);
+    const searchPage = new LinkedInSearchPage(page, newLogger("linkedin"), { waitForLogin: !headless });
+    const summary = await new CapturePosts(searchPage, repository, newLogger("capture")).execute(keywords);
     logger.info("Capture finished", { ...summary, durationMs: Date.now() - startedAt });
   } finally {
     await context.close();

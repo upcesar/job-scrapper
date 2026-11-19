@@ -171,7 +171,7 @@ INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hour
 
 - **Warm-up.** A new mailbox that suddenly sends many e-mails gets flagged. In the first week keep `SEND_DAILY_CAP` around 5–10, then raise it slowly.
 - **Failures.** A temporary failure (a 4xx reply, a timeout) is retried after 5 minutes, then 30; the third becomes `failed`. A permanent one (5xx, e.g. no such address) is `failed` at once. A rejected login stops the run with exit code 1 and changes nothing.
-- **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the log of that run: an `E-mail sent outboxId=<id>` line means the server accepted it, so run `--outbox-resolve <id> sent`; no such line means it never went out, so `--outbox-resolve <id> retry` sends it again. (Mail sent over SMTP usually does not appear in the webmail's Sent folder, so don't rely on that.) When in doubt, choose `sent`: a missing e-mail can be resent, a duplicate can't be taken back. `retry` also re-queues a `failed` e-mail.
+- **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the log of that run (`logs/<date>.txt`): an `E-mail sent outboxId=<id>` line means the server accepted it, so run `--outbox-resolve <id> sent`; no such line means it never went out, so `--outbox-resolve <id> retry` sends it again. (Mail sent over SMTP usually does not appear in the webmail's Sent folder, so don't rely on that.) When in doubt, choose `sent`: a missing e-mail can be resent, a duplicate can't be taken back. `retry` also re-queues a `failed` e-mail.
 - **Changing your mind.** `--mark <id> drafted` on a queued contact puts its e-mail back into review; any other move (e.g. `do_not_contact`) cancels it. An e-mail being sent can't be moved until it is settled.
 - `--outbox` lists what is waiting (`pending`), `stuck` and `failed`, with the attempts and the last error.
 
@@ -194,6 +194,8 @@ LOG_LEVEL=debug npm start               # bash
 ```
 
 A failed run logs the error and exits with code 1.
+
+Every line is also appended to **`logs/<date>.txt`**, one file per UTC day (the date in the timestamps), so you can read a past run back, for example to settle a stuck e-mail. The folder is created on the first line and is git-ignored. If the file can't be written, the run goes on with terminal logging only and says so once.
 
 ## Scripts
 
@@ -260,6 +262,7 @@ src/
       linkedInSearchUrl.ts         Builds the LinkedIn search URL
     logging/
       ConsoleLogger.ts             Levelled key=value logs on stderr (LOG_LEVEL)
+      fileLog.ts                   Also appends each log line to logs/<UTC date>.txt
     persistence/
       SqlitePostRepository.ts      SQLite implementation of PostRepository (FTS5 search, list all, duplicate cleanup)
       SqliteContactRepository.ts   SQLite implementation of ContactRepository, incl. the outbox (same database file)
