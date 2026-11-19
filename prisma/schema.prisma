@@ -1,0 +1,106 @@
+// SQLite, same file as before (data/posts.db). Table and column names match the schema the app used before Prisma.
+// Timestamps stay ISO-8601 strings (TEXT) so existing rows and the range comparisons on them keep working.
+//
+// After changing this file, create the migration with:
+//   pnpm exec prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --script
+// and save the output as prisma/migrations/<timestamp>_<name>/migration.sql. Delete any "DROP TABLE posts_fts..." lines it
+// prints: Prisma does not know the FTS5 tables and would remove them. The app applies new migrations when it opens the database.
+//
+// Not modelled here (Prisma can't express them); they live in the init migration as raw SQL:
+//   - posts_fts: the FTS5 table behind keyword search
+//   - unlink_deleted_post: trigger that drops contact_posts links when a post is deleted
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Post {
+  id             Int     @id @default(autoincrement())
+  source         String
+  externalId     String  @map("external_id")
+  contentHash    String  @unique @map("content_hash")
+  authorName     String? @map("author_name")
+  authorUrl      String? @map("author_url")
+  authorHeadline String? @map("author_headline")
+  postUrl        String? @map("post_url")
+  body           String
+  postedAt       String? @map("posted_at")
+  capturedAt     String  @map("captured_at")
+  reactions      Int     @default(0)
+  comments       Int     @default(0)
+  reposts        Int     @default(0)
+  isJobOffer     Int     @default(0) @map("is_job_offer")
+  jobSignals     String  @default("") @map("job_signals")
+  lang           String  @default("en")
+
+  @@unique([source, externalId])
+  @@map("posts")
+}
+
+model Contact {
+  id        Int     @id @default(autoincrement())
+  email     String  @unique
+  name      String?
+  status    String
+  createdAt String  @map("created_at")
+  updatedAt String  @map("updated_at")
+
+  posts  ContactPost[]
+  events ContactEvent[]
+  outbox Outbox[]
+
+  @@map("contacts")
+}
+
+// No foreign key to posts on purpose: posts are deleted by cleanup commands and the trigger removes the links.
+model ContactPost {
+  contactId Int     @map("contact_id")
+  postId    Int     @map("post_id")
+  contact   Contact @relation(fields: [contactId], references: [id])
+
+  @@id([contactId, postId])
+  @@map("contact_posts")
+}
+
+model ContactEvent {
+  id         Int     @id @default(autoincrement())
+  contactId  Int     @map("contact_id")
+  fromStatus String? @map("from_status")
+  toStatus   String  @map("to_status")
+  note       String?
+  at         String
+  contact    Contact @relation(fields: [contactId], references: [id])
+
+  @@map("contact_events")
+}
+
+// Spec 009/010: e-mails waiting for review (draft) or for sending (pending).
+model Outbox {
+  id             Int     @id @default(autoincrement())
+  contactId      Int     @map("contact_id")
+  kind           String
+  toAddress      String  @map("to_address")
+  subject        String
+  bodyText       String  @map("body_text")
+  attachmentPath String? @map("attachment_path")
+  messageId      String? @unique @map("message_id")
+  inReplyTo      String? @map("in_reply_to")
+  notBefore      String  @map("not_before")
+  status         String
+  attempts       Int     @default(0)
+  lastError      String? @map("last_error")
+  sentAt         String? @map("sent_at")
+  lang           String
+  warnings       String  @default("")
+  contact        Contact @relation(fields: [contactId], references: [id])
+
+  // Spec 010: the rolling send caps count rows by sent_at.
+  @@index([sentAt], map: "outbox_sent_at")
+  @@map("outbox")
+}

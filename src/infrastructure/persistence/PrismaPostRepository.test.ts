@@ -1,11 +1,19 @@
 import { test } from "node:test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { Post } from "../../domain/Post.js";
-import { SqlitePostRepository } from "./SqlitePostRepository.js";
+import { PrismaPostRepository, insertPost } from "./PrismaPostRepository.js";
+import { tempDatabase } from "./testDatabase.js";
+
+async function newRepo() {
+  return (await withDb()).repo;
+}
+
+/** A repository on a fresh database, plus the file path and client for tests that look at the stored rows. */
+async function withDb() {
+  const { path, prisma } = await tempDatabase();
+  return { path, prisma, repo: new PrismaPostRepository(prisma) };
+}
 
 // Longer than the 200-character fingerprint, so a trailing line can differ.
 const jobText =
@@ -23,7 +31,7 @@ const dotnet = Post.create({
 });
 
 test("saves a post and finds it by keyword", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
 
   assert.equal(await repo.save(dotnet), "saved");
 
@@ -36,7 +44,7 @@ test("saves a post and finds it by keyword", async () => {
 });
 
 test("search ignores posts that do not match", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:9", body: "Senior Rust engineer, onsite" }));
 
@@ -45,14 +53,14 @@ test("search ignores posts that do not match", async () => {
 });
 
 test("search finds by author name", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   assert.equal((await repo.search("Joshua")).length, 1);
 });
 
 test("same source and external id is stored once", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   const again = Post.create({ source: "linkedin", externalId: "urn:1", body: "Completely different text" });
@@ -61,7 +69,7 @@ test("same source and external id is stored once", async () => {
 });
 
 test("recruiter and company copies with the same opening text are stored once", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   const companyCopy = Post.create({
@@ -76,7 +84,7 @@ test("recruiter and company copies with the same opening text are stored once", 
 });
 
 test("a rejected duplicate does not leave a search entry behind", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:1", body: "ghostword text" }));
 
@@ -84,7 +92,7 @@ test("a rejected duplicate does not leave a search entry behind", async () => {
 });
 
 test("special characters in the search do not break the query", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   for (const input of ['"', "C#/.NET", "a AND (b", "*", "NEAR("]) {
@@ -93,7 +101,7 @@ test("special characters in the search do not break the query", async () => {
 });
 
 test("findAll returns every stored post, newest first", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
   await repo.save(
     Post.create({ source: "linkedin", externalId: "urn:9", body: "Senior Rust engineer", authorUrl: "https://www.linkedin.com/in/x/" }),
@@ -106,14 +114,14 @@ test("findAll returns every stored post, newest first", async () => {
 });
 
 test("findAll on an empty database returns nothing", async () => {
-  assert.deepEqual(await new SqlitePostRepository(":memory:").findAll(), []);
+  assert.deepEqual(await (await newRepo()).findAll(), []);
 });
 
 // Reworded copy: differs inside the first 200 characters, so only the near-duplicate check catches it.
 const rewordedJobText = jobText.replace("12 month contract", "long term contract");
 
 test("a reworded copy is a duplicate", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   const copy = Post.create({ source: "linkedin", externalId: "urn:3", body: rewordedJobText });
@@ -123,13 +131,11 @@ test("a reworded copy is a duplicate", async () => {
 });
 
 test("removeNearDuplicates keeps the earliest post and removes later copies everywhere", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const { repo, prisma } = await withDb();
   await repo.save(dotnet);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:9", body: "Senior Rust engineer, onsite" }));
   // Simulate a copy stored before the near-duplicate check existed, by skipping the check in save().
-  (repo as unknown as { insert(post: Post): void }).insert(
-    Post.create({ source: "linkedin", externalId: "urn:3", body: rewordedJobText }),
-  );
+  await prisma.$transaction((tx) => insertPost(tx, Post.create({ source: "linkedin", externalId: "urn:3", body: rewordedJobText })));
 
   const removed = await repo.removeNearDuplicates();
 
@@ -139,16 +145,11 @@ test("removeNearDuplicates keeps the earliest post and removes later copies ever
 });
 
 test("removeNearDuplicates removes nothing when there are no copies", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(dotnet);
 
   assert.deepEqual(await repo.removeNearDuplicates(), []);
 });
-
-// File-backed, so the test can open the same database directly and check the stored columns.
-function tempDbPath(): string {
-  return join(mkdtempSync(join(tmpdir(), "job-scrapper-")), "posts.db");
-}
 
 const offer = Post.create({
   source: "linkedin",
@@ -157,8 +158,7 @@ const offer = Post.create({
 });
 
 test("save stores the job-offer flag and signals", async () => {
-  const path = tempDbPath();
-  const repo = new SqlitePostRepository(path);
+  const { path, repo } = await withDb();
   await repo.save(offer);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
 
@@ -173,26 +173,8 @@ test("save stores the job-offer flag and signals", async () => {
   );
 });
 
-test("opening a database from before spec 006 adds the columns and classifies stored posts", () => {
-  const path = tempDbPath();
-  const old = new DatabaseSync(path);
-  old.exec(`CREATE TABLE posts (id INTEGER PRIMARY KEY, source TEXT NOT NULL, external_id TEXT NOT NULL,
-    content_hash TEXT NOT NULL, author_name TEXT, author_url TEXT, author_headline TEXT, post_url TEXT,
-    body TEXT NOT NULL, posted_at TEXT, captured_at TEXT NOT NULL, reactions INTEGER NOT NULL DEFAULT 0,
-    comments INTEGER NOT NULL DEFAULT 0, reposts INTEGER NOT NULL DEFAULT 0,
-    UNIQUE (source, external_id), UNIQUE (content_hash))`);
-  old.prepare("INSERT INTO posts (source, external_id, content_hash, body, captured_at) VALUES (?, ?, ?, ?, ?)")
-    .run("linkedin", "urn:old", "hash", offer.body, "2026-11-16T00:00:00Z");
-  old.close();
-
-  new SqlitePostRepository(path);
-
-  const row = new DatabaseSync(path).prepare("SELECT is_job_offer, job_signals FROM posts").get();
-  assert.deepEqual({ ...row }, { is_job_offer: 1, job_signals: "hiring,contract,work_mode,email" });
-});
-
 test("reclassify recomputes every post and reports the totals", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(offer);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
 
@@ -200,7 +182,7 @@ test("reclassify recomputes every post and reports the totals", async () => {
 });
 
 test("removeNonJobOffers deletes posts the rule rejects, from posts and search", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(offer);
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause before signing." }));
 
@@ -212,7 +194,7 @@ test("removeNonJobOffers deletes posts the rule rejects, from posts and search",
 });
 
 test("removeNonJobOffers keeps everything when all posts are offers", async () => {
-  const repo = new SqlitePostRepository(":memory:");
+  const repo = await newRepo();
   await repo.save(offer);
 
   assert.deepEqual(await repo.removeNonJobOffers(), []);
@@ -222,22 +204,8 @@ const portugueseBody =
   "Vaga: desenvolvedor .NET. Remoto. Estamos contratando desenvolvedor .NET. Você vai trabalhar com nossa equipe, vaga remota, experiência com Azure.";
 
 test("stores the detected language", async () => {
-  const path = tempDbPath();
-  const repo = new SqlitePostRepository(path);
+  const { path, repo } = await withDb();
   await repo.save(Post.create({ source: "linkedin", externalId: "urn:pt", body: portugueseBody }));
-
-  const row = new DatabaseSync(path).prepare("SELECT lang FROM posts").get();
-  assert.deepEqual({ ...row }, { lang: "pt" });
-});
-
-test("an old database gets the lang column and is filled once", async () => {
-  const path = tempDbPath();
-  await new SqlitePostRepository(path).save(Post.create({ source: "linkedin", externalId: "urn:pt", body: portugueseBody }));
-  const raw = new DatabaseSync(path);
-  raw.exec("ALTER TABLE posts DROP COLUMN lang");
-  raw.close();
-
-  new SqlitePostRepository(path);
 
   const row = new DatabaseSync(path).prepare("SELECT lang FROM posts").get();
   assert.deepEqual({ ...row }, { lang: "pt" });

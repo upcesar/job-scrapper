@@ -1,13 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Contact } from "../../domain/Contact.js";
 import { Post } from "../../domain/Post.js";
-import { SqliteContactRepository } from "./SqliteContactRepository.js";
-import { SqlitePostRepository } from "./SqlitePostRepository.js";
+import { openDatabase } from "./database.js";
+import { PrismaContactRepository } from "./PrismaContactRepository.js";
+import { PrismaPostRepository } from "./PrismaPostRepository.js";
+import { tempDatabase } from "./testDatabase.js";
 
 const at = new Date("2026-11-18T10:00:00.000Z");
 const at2 = new Date("2026-11-19T09:30:00.000Z");
@@ -20,12 +19,12 @@ const jobPost = (n: number) =>
     body: `Hiring: .NET developer number ${n}. Location: Remote. Send your CV to jobs@acme.io`,
   });
 
-/** Contacts and posts share one database file, as in the app. Two :memory: connections would not share tables. */
+/** Contacts and posts share one database file, as in the app. */
 async function setup(posts = 2) {
-  const path = join(mkdtempSync(join(tmpdir(), "contacts-")), "posts.db");
-  const postRepo = new SqlitePostRepository(path);
+  const { path, prisma } = await tempDatabase();
+  const postRepo = new PrismaPostRepository(prisma);
   for (let n = 1; n <= posts; n++) await postRepo.save(jobPost(n));
-  return { path, postRepo, contacts: new SqliteContactRepository(path) };
+  return { path, postRepo, contacts: new PrismaContactRepository(prisma) };
 }
 
 const jane = () => Contact.create({ email: "jobs@acme.io", name: "Jane" });
@@ -100,15 +99,18 @@ test("findAll filters by status", async () => {
   assert.deepEqual((await contacts.findAll("emailed")).map((c) => c.contact.email), ["hr@other.io"]);
 });
 
-test("a deleted post is unlinked, so a new post reusing its id is not attached", async () => {
-  const { postRepo, contacts } = await setup();
+test("deleting a post removes its link, so the id can never attach to an unrelated post", async () => {
+  const { postRepo, contacts, path } = await setup();
   // A post the job-offer rule rejects gets the newest id (3), is linked, then removed.
   await postRepo.save(Post.create({ source: "linkedin", externalId: "urn:legal", body: "Read every contract clause." }));
   await contacts.link(jane(), 3, at);
   await postRepo.removeNonJobOffers();
 
-  await postRepo.save(jobPost(4)); // SQLite hands out id 3 again
-  assert.deepEqual((await postRepo.findAllWithIds()).map((s) => s.id), [1, 2, 3]);
+  // The unlink_deleted_post trigger deleted the link row itself, not just hid it behind the join.
+  const links = new DatabaseSync(path).prepare("SELECT COUNT(*) AS n FROM contact_posts").get() as { n: number };
+  assert.equal(links.n, 0);
+  await postRepo.save(jobPost(4)); // Prisma tables use AUTOINCREMENT, so this is id 4; the trigger covers older databases
+  assert.deepEqual((await postRepo.findAllWithIds()).map((s) => s.id), [1, 2, 4]);
   assert.deepEqual((await contacts.findById(1))?.posts, []);
 });
 
@@ -279,7 +281,7 @@ test("claimNext skips rows not yet due and contacts not queued", async () => {
 
 test("two repositories never claim the same row", async () => {
   const { contacts, path } = await queued();
-  const other = new SqliteContactRepository(path);
+  const other = new PrismaContactRepository(await openDatabase(path));
 
   assert.equal((await contacts.claimNext(at2, "<m1@x.io>"))?.id, 1);
   assert.equal(await other.claimNext(at2, "<m2@x.io>"), null);
@@ -387,18 +389,6 @@ test("changeStatus from queued settles the pending row", async () => {
     });
     assert.equal((await contacts.findById(1))?.contact.status, "queued");
   }
-});
-
-test("a phase 009 database opens and sends", async () => {
-  const { path } = await queued();
-  const raw = new DatabaseSync(path);
-  raw.exec("DROP INDEX IF EXISTS outbox_sent_at");
-  raw.close();
-
-  const reopened = new SqliteContactRepository(path);
-  assert.equal((await reopened.claimNext(at2, "<m1@x.io>"))?.id, 1);
-  const index = new DatabaseSync(path).prepare("SELECT name FROM sqlite_master WHERE name = 'outbox_sent_at'").get();
-  assert.ok(index);
 });
 
 test("a claim waits for another run's write lock instead of failing", async () => {

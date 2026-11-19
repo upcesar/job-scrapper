@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.16.1",
   "type": "module",
   "scripts": {
+    "postinstall": "prisma generate",
     "start": "tsx src/main.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
@@ -16,11 +17,14 @@
     "@types/node": "^26.6.6",
     "@types/nodemailer": "^8.0.2",
     "playwright": "^1.65.1",
+    "prisma": "7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
     "nodemailer": "^10.6.0"
   }
 }

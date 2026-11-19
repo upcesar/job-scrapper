@@ -4,7 +4,7 @@ A small TypeScript tool that opens a LinkedIn **content (posts) search** for a s
 
 ## Quick start
 
-Requirements: Node.js (with ESM support) and pnpm.
+Requirements: Node.js (with ESM support) and pnpm. The database layer is [Prisma ORM](https://www.prisma.io) on SQLite; `pnpm install` generates the client (`postinstall`) and the app creates and migrates `data/posts.db` itself the first time it opens it.
 
 ```bash
 pnpm install
@@ -265,8 +265,13 @@ src/
       ConsoleLogger.ts             Levelled key=value logs on stderr (LOG_LEVEL)
       fileLog.ts                   Also appends each log line to logs/<UTC date>.txt
     persistence/
-      SqlitePostRepository.ts      SQLite implementation of PostRepository (FTS5 search, list all, duplicate cleanup)
-      SqliteContactRepository.ts   SQLite implementation of ContactRepository, incl. the outbox (same database file)
+      database.ts                  Opens the SQLite file, applies prisma/migrations, returns the Prisma client
+      PrismaPostRepository.ts      Prisma implementation of PostRepository (FTS5 search via raw SQL, list all, duplicate cleanup)
+      PrismaContactRepository.ts   Prisma implementation of ContactRepository, incl. the outbox (same database file)
+prisma/
+  schema.prisma                    The data model (same tables and columns as before Prisma)
+  migrations/                      SQL migrations, incl. the FTS5 table and trigger Prisma can't model
+src/generated/prisma/              Generated Prisma client (git-ignored; `pnpm install` or `pnpm exec prisma generate` makes it)
 scripts/                           Dev tools, not part of the app
   check-classifier.ts              Compares the job-offer rule with data/labels.json
   run-sql.ts                       Runs a .sql file read-only and prints the rows

@@ -17,8 +17,9 @@ import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
 import { logFilePath, stderrAndFile } from "./infrastructure/logging/fileLog.js";
-import { SqliteContactRepository } from "./infrastructure/persistence/SqliteContactRepository.js";
-import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRepository.js";
+import { PrismaContactRepository } from "./infrastructure/persistence/PrismaContactRepository.js";
+import { openDatabase, type PrismaClient } from "./infrastructure/persistence/database.js";
+import { PrismaPostRepository } from "./infrastructure/persistence/PrismaPostRepository.js";
 import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
 import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
@@ -49,6 +50,7 @@ if (wantsHelp(args)) {
   process.exit(0);
 }
 
+let prisma: PrismaClient | undefined;
 try {
   // Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).
   const envWarnings = loadEnv();
@@ -58,8 +60,9 @@ try {
   DB_PATH = process.env.DB_PATH?.trim() || "data/posts.db";
 
   const command = pickCommand(args);
-  const repository = new SqlitePostRepository(DB_PATH);
-  const contacts = new SqliteContactRepository(DB_PATH);
+  prisma = await openDatabase(DB_PATH);
+  const repository = new PrismaPostRepository(prisma);
+  const contacts = new PrismaContactRepository(prisma);
 
   switch (command) {
     case "--remove-duplicates": {
@@ -199,9 +202,11 @@ try {
   }
 } catch (error) {
   fail(error);
+} finally {
+  await prisma?.$disconnect();
 }
 
-async function capture(repository: SqlitePostRepository): Promise<void> {
+async function capture(repository: PrismaPostRepository): Promise<void> {
   const keywords = args.find((arg) => !arg.startsWith("--")) ?? ".NET contracts";
   const headless = !args.includes("--headed");
   const startedAt = Date.now();
@@ -244,7 +249,7 @@ function printContacts(all: StoredContact[]): void {
   console.log(`${all.length} contacts.`);
 }
 
-function printContact(stored: StoredContact, history: Awaited<ReturnType<SqliteContactRepository["history"]>>): void {
+function printContact(stored: StoredContact, history: Awaited<ReturnType<PrismaContactRepository["history"]>>): void {
   console.log(contactLine(stored));
   for (const post of stored.posts) console.log(`  ${post.url ?? `post #${post.id}`}`);
   console.log("History:");
