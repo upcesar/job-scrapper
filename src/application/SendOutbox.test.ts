@@ -249,18 +249,31 @@ test("a contact moved away is never sent", async () => {
   assert.equal(mail.closed(), 1);
 });
 
-test("logs carry the domain, never the address", async () => {
+test("logs every e-mail before sending it, with its address, subject, attempt and Message-ID", async () => {
   const repo = fakeContacts([{}, {}]);
   const mail = fakeSender(["ok", new MailError("permanent", "Rejected by the server (550).")]);
   const r = run(repo, mail);
   await r.execute();
 
+  const sending = r.entries.filter((e) => e.message === "Sending e-mail");
+  assert.deepEqual(sending.map((e) => e.fields), [
+    { outboxId: 1, to: "jobs@acme.io", subject: "Hello", attempt: 1, messageId: "<u1@example.com>" },
+    { outboxId: 2, to: "jobs@acme.io", subject: "Hello", attempt: 1, messageId: "<u2@example.com>" },
+  ]);
+  // Each "Sending e-mail" line comes before that e-mail's outcome.
+  const order = r.entries.map((e) => e.message).filter((m) => m.startsWith("Sending e-mail") || m.startsWith("E-mail"));
+  assert.deepEqual(order, ["Sending e-mail", "E-mail sent", "Sending e-mail", "E-mail failed"]);
   const sent = r.entries.find((e) => e.message === "E-mail sent");
   assert.deepEqual(sent?.fields, { outboxId: 1, domain: "acme.io", code: "250" });
-  for (const entry of r.entries) {
-    assert.ok(!JSON.stringify(entry).includes("jobs@acme.io"), JSON.stringify(entry));
-  }
   assert.equal(mail.closed(), 1);
+});
+
+test("logs the wait before the next e-mail", async () => {
+  const r = run(fakeContacts([{}, {}]), fakeSender());
+  await r.execute();
+
+  const waits = r.entries.filter((e) => e.message === "Waiting before the next e-mail");
+  assert.deepEqual(waits.map((e) => e.fields), [{ seconds: 60 }]);
 });
 
 test("an unexpected error releases the claim and rethrows", async () => {

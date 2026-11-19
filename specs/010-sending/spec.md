@@ -101,7 +101,7 @@ Only the sending rules belong here. How settings are stored (`.env`) and how an 
 - **`SendOutbox(contacts, sender, config, clock, sleep, random, logger)`:** follows the flow above. It returns `{ sent, deferred, failed, stuck, stoppedBy: "nothing-due" | "daily-cap" | "hourly-cap" | "auth" }`.
   - Stuck rows are logged with their ids and the `--outbox-resolve` hint, and left alone.
   - It waits between sends, not after the last one.
-  - Each line it logs carries the outbox id, the recipient's **domain** and the SMTP response code.
+  - Before each e-mail it logs `Sending e-mail` with the outbox id, the full recipient address, the subject, the attempt number and the Message-ID; the logs are local and git-ignored (`logs/`). The outcome lines (`E-mail sent`, `deferred`, `failed`) carry the outbox id, the recipient's **domain** and the SMTP response code. The random pause between two e-mails is logged as `Waiting before the next e-mail` with its seconds.
 - **`SendTestEmail(sender, config, clock, logger)`:** checks the address with `Contact.create`, then sends a fixed short plain-text message with the resume and a fresh Message-ID.
 - **`MarkContact` changes** (in `changeStatus`, in the same transaction):
   - `queued → drafted` turns the contact's `pending` row back into a `draft`, so it shows in `--review` again;

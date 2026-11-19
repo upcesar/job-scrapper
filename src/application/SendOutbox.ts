@@ -67,7 +67,9 @@ export class SendOutbox {
         }
 
         if ((await contacts.countDue(clock())) > 0 && (await this.caps()) === "ok") {
-          await sleep(randomDelayMs(settings.delay.minS, settings.delay.maxS, random));
+          const wait = randomDelayMs(settings.delay.minS, settings.delay.maxS, random);
+          logger.info("Waiting before the next e-mail", { seconds: Math.round(wait / 1000) });
+          await sleep(wait);
         }
       }
     } finally {
@@ -83,6 +85,13 @@ export class SendOutbox {
     const { contacts, sender, settings, clock, logger } = this.deps;
     const domain = claimed.to.slice(claimed.to.lastIndexOf("@") + 1);
 
+    logger.info("Sending e-mail", {
+      outboxId: claimed.id,
+      to: claimed.to,
+      subject: claimed.subject,
+      attempt: claimed.attempts,
+      messageId: claimed.messageId,
+    });
     let response: string;
     try {
       ({ response } = await sender.send({

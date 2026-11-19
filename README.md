@@ -163,7 +163,7 @@ npm start -- --test-email you@gmail.com
 
 It goes through the same mailbox, with the resume attached, but is not stored in the outbox. Open it in Gmail → ⋮ → **Show original** and check that SPF, DKIM and DMARC all say **PASS**. If one doesn't, fix the mailbox's DNS records in hPanel before sending to anyone; otherwise your e-mails land in spam.
 
-**Send.** `npm start -- --send` logs in, then sends the approved e-mails one at a time, oldest first: one recipient each (no Cc, no Bcc), plain text, with the resume. It waits a random 30–90 seconds between two e-mails and stops at the caps, counted over the last hour and the last 24 hours, including earlier runs. It prints one line per e-mail (outbox id, recipient domain, server code) and a summary, then **exits**; run it again later for the rest.
+**Send.** `npm start -- --send` logs in, then sends the approved e-mails one at a time, oldest first: one recipient each (no Cc, no Bcc), plain text, with the resume. It waits a random 30–90 seconds between two e-mails and stops at the caps, counted over the last hour and the last 24 hours, including earlier runs. Before each e-mail it logs a `Sending e-mail` line (outbox id, full address, subject, attempt, Message-ID), then one line with the outcome (outbox id, recipient domain, server code), and the seconds it waits before the next one; at the end it prints a summary and **exits**; run it again later for the rest.
 
 ```
 INFO  [send] E-mail sent outboxId=4 domain=acme.io code=250
