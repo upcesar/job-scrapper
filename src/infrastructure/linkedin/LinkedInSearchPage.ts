@@ -31,7 +31,7 @@ export class LinkedInSearchPage implements SearchPage {
 
     if (this.page.url().includes("/login") || this.page.url().includes("/authwall")) {
       if (!this.options.waitForLogin) {
-        throw new Error("Not signed in to LinkedIn. Run `npm start -- --headed` once and sign in in the browser window.");
+        throw new Error("Not signed in to LinkedIn. Run `pnpm start --headed` once and sign in in the browser window.");
       }
       this.logger.warn("Not signed in — log in to LinkedIn in the opened browser window. Waiting...");
       await this.page.waitForURL("**/search/results/**", { timeout: 0 });

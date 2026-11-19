@@ -4,37 +4,37 @@ A small TypeScript tool that opens a LinkedIn **content (posts) search** for a s
 
 ## Quick start
 
-Requirements: Node.js (with ESM support) and npm.
+Requirements: Node.js (with ESM support) and pnpm.
 
 ```bash
-npm install
-npx playwright install chromium   # one-time browser download
-npm start                         # searches for ".NET contracts"
-npm start -- "react remote"       # custom keywords
-npm start -- --saved-data         # list every saved job offer (no browser)
-npm start -- --headed             # visible window, needed to sign in
-npm start -- --remove-duplicates  # delete stored copies of the same post, keeping the earliest
-npm start -- --remove-non-job-offers  # delete stored posts the job-offer rule rejects
-npm start -- --reclassify         # re-apply the job-offer rule to the stored flags
-npm start -- --sync-contacts      # one contact per e-mail address in the saved offers
-npm start -- --contacts [status]  # list contacts, optionally only one status
-npm start -- --contact <id>       # one contact: its posts and status history
-npm start -- --mark <id> <status> ["note"]  # change a contact's status
-npm start -- --test-llm           # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
-npm start -- --prepare            # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
-npm start -- --review             # approve / edit / skip / never / quit each draft
-npm start -- --approve-all        # approve every draft as written; drafts with warnings stay for --review
-npm start -- --test-email <address>  # one test e-mail to yourself, to check SPF, DKIM and DMARC
-npm start -- --send               # send the approved e-mails, paced and capped (see Sending)
-npm start -- --outbox             # what is waiting, stuck or failed
-npm start -- --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
-npm run outreach                  # prepare, review, then send
-npm start -- --help               # list every command (also -h or ?)
+pnpm install
+pnpm exec playwright install chromium  # one-time browser download
+pnpm start                        # searches for ".NET contracts"
+pnpm start "react remote"         # custom keywords
+pnpm start --saved-data           # list every saved job offer (no browser)
+pnpm start --headed               # visible window, needed to sign in
+pnpm start --remove-duplicates    # delete stored copies of the same post, keeping the earliest
+pnpm start --remove-non-job-offers  # delete stored posts the job-offer rule rejects
+pnpm start --reclassify           # re-apply the job-offer rule to the stored flags
+pnpm start --sync-contacts        # one contact per e-mail address in the saved offers
+pnpm start --contacts [status]    # list contacts, optionally only one status
+pnpm start --contact <id>         # one contact: its posts and status history
+pnpm start --mark <id> <status> ["note"]  # change a contact's status
+pnpm start --test-llm             # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
+pnpm start --prepare              # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
+pnpm start --review               # approve / edit / skip / never / quit each draft
+pnpm start --approve-all          # approve every draft as written; drafts with warnings stay for --review
+pnpm start --test-email <address>  # one test e-mail to yourself, to check SPF, DKIM and DMARC
+pnpm start --send                 # send the approved e-mails, paced and capped (see Sending)
+pnpm start --outbox               # what is waiting, stuck or failed
+pnpm start --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
+pnpm outreach                     # prepare, review, then send
+pnpm start --help                 # list every command (also -h or ?)
 ```
 
-Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--follow-up`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
+Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--follow-up`), stops with an error before anything happens; run them one after another, or use `pnpm outreach`.
 
-**First run:** sign in with `npm start -- --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
+**First run:** sign in with `pnpm start --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
 Each run scrolls up to 10 times (about 2.5 s apart), logs how many posts were found, discarded as not job offers, saved and skipped as duplicates, then closes the browser. Posts are stored in `data/posts.db`.
 
@@ -54,9 +54,9 @@ SELECT id, author_name, job_signals FROM posts;
 
 After changing the dictionary in `src/domain/jobOfferRules.ts`:
 
-1. Run `npm run check:classifier -- data/labelled-posts.db` to compare the rule with your hand labels in `data/labels.json` (`{ "jobOffer": [ids], "notJobOffer": [ids] }`, local only). It lists every false positive and missed offer. Use the labelled snapshot, because the live database no longer holds the rejected posts, so it can't show missed offers.
-2. Run `npm run sql -- sql/job-offers.sql data/labelled-posts.db`. This is the verification query: the same rule written in plain SQL, kept as an independent reference. It should still return the 91 labelled offers. If you changed the rule on purpose, update the query to match.
-3. Run `npm start -- --reclassify` to update the stored signals, and `npm start -- --remove-non-job-offers` to delete posts the new rule rejects.
+1. Run `pnpm check:classifier data/labelled-posts.db` to compare the rule with your hand labels in `data/labels.json` (`{ "jobOffer": [ids], "notJobOffer": [ids] }`, local only). It lists every false positive and missed offer. Use the labelled snapshot, because the live database no longer holds the rejected posts, so it can't show missed offers.
+2. Run `pnpm sql sql/job-offers.sql data/labelled-posts.db`. This is the verification query: the same rule written in plain SQL, kept as an independent reference. It should still return the 91 labelled offers. If you changed the rule on purpose, update the query to match.
+3. Run `pnpm start --reclassify` to update the stored signals, and `pnpm start --remove-non-job-offers` to delete posts the new rule rejects.
 
 ## Contacts
 
@@ -65,7 +65,7 @@ E-mail outreach is being built in phases ([design](specs/008-email-outreach/desi
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
 - `--contacts [status]` lists them; `--contact <id>` shows one with its posts and every status change.
 - `--mark <id> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
-- `npm run outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
+- `pnpm outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
 
 On the current data, 62 of the 91 saved offers contain an address (exactly the posts with the `email` signal), giving 61 contacts, since one recruiter posted twice. The other 29 offers have no address and are only reachable on LinkedIn.
 
@@ -98,7 +98,7 @@ Drafting needs an AI API key, and sending needs the mailbox password. Both live 
    | `SEND_DELAY_MIN_S`, `SEND_DELAY_MAX_S` | Optional: seconds between two e-mails, picked at random in this range, default `30` and `90` | `--send` |
    | `DB_PATH` | Optional: another database file, e.g. a copy for testing | all commands |
 
-3. Check it: `npm start -- --prepare` reports the first missing key by name (`Missing LLM_API_KEY in .env…`), never its value. A wrong key gives `The AI provider rejected LLM_API_KEY. Check it in .env.`
+3. Check it: `pnpm start --prepare` reports the first missing key by name (`Missing LLM_API_KEY in .env…`), never its value. A wrong key gives `The AI provider rejected LLM_API_KEY. Check it in .env.`
 
 Values already set in the environment win over the file. If a key leaks, revoke it in the Anthropic Console (or change the mailbox password in hPanel) and put the new one in `.env`.
 
@@ -133,7 +133,7 @@ Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `##
 
 ## Drafts and review
 
-`npm start -- --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
+`pnpm start --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
 
 - is written in the post's language (English, Portuguese or Spanish, detected when the post was saved; unclear posts count as English);
 - is checked for anything that reads as machine-written or breaks a rule: emojis, dashes, curly quotes, Markdown, `[placeholders]`, stock phrases, pay or visa talk, the city when the post doesn't care about time zones, a body outside 60–150 words or a subject over 60 characters. A draft that fails gets one retry with the problems listed; if it still fails, it is kept with **warnings** for you to fix in review;
@@ -141,7 +141,7 @@ Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `##
 
 An AI error (no credit, a refusal, a network problem) stops the run; the drafts already written are kept, and running `--prepare` again continues with the rest.
 
-`npm start -- --review` shows each draft (address, name, language, post link, warnings, subject and body) and asks:
+`pnpm start --review` shows each draft (address, name, language, post link, warnings, subject and body) and asks:
 
 | Key | Does |
 | --- | --- |
@@ -158,12 +158,12 @@ If an edited address belongs to another contact, or isn't valid, the approval is
 **Test first.** Before the first real batch, send yourself one e-mail:
 
 ```powershell
-npm start -- --test-email you@gmail.com
+pnpm start --test-email you@gmail.com
 ```
 
 It goes through the same mailbox, with the resume attached, but is not stored in the outbox. Open it in Gmail → ⋮ → **Show original** and check that SPF, DKIM and DMARC all say **PASS**. If one doesn't, fix the mailbox's DNS records in hPanel before sending to anyone; otherwise your e-mails land in spam.
 
-**Send.** `npm start -- --send` logs in, then sends the approved e-mails one at a time, oldest first: one recipient each (no Cc, no Bcc), plain text, with the resume. It waits a random 30–90 seconds between two e-mails and stops at the caps, counted over the last hour and the last 24 hours, including earlier runs. Before each e-mail it logs a `Sending e-mail` line (outbox id, full address, subject, attempt, Message-ID), then one line with the outcome (outbox id, recipient domain, server code), and the seconds it waits before the next one; at the end it prints a summary and **exits**; run it again later for the rest.
+**Send.** `pnpm start --send` logs in, then sends the approved e-mails one at a time, oldest first: one recipient each (no Cc, no Bcc), plain text, with the resume. It waits a random 30–90 seconds between two e-mails and stops at the caps, counted over the last hour and the last 24 hours, including earlier runs. Before each e-mail it logs a `Sending e-mail` line (outbox id, full address, subject, attempt, Message-ID), then one line with the outcome (outbox id, recipient domain, server code), and the seconds it waits before the next one; at the end it prints a summary and **exits**; run it again later for the rest.
 
 ```
 INFO  [send] E-mail sent outboxId=4 domain=acme.io code=250
@@ -176,11 +176,11 @@ INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hour
 - **Changing your mind.** `--mark <id> drafted` on a queued contact puts its e-mail back into review; any other move (e.g. `do_not_contact`) cancels it. An e-mail being sent can't be moved until it is settled.
 - `--outbox` lists what is waiting (`pending`), `stuck` and `failed`, with the attempts and the last error.
 
-**On a timetable.** To send a batch every morning on Windows, create a Task Scheduler task that runs `npm start -- --send` in the project folder (Action: Start a program, `npm.cmd`, arguments `start -- --send`, Start in: the project path). The caps still apply, so a task that runs more often than needed sends nothing extra.
+**On a timetable.** To send a batch every morning on Windows, create a Task Scheduler task that runs `pnpm start --send` in the project folder (Action: Start a program, `pnpm.exe` (its full path from `where pnpm`), arguments `start --send`, Start in: the project path). The caps still apply, so a task that runs more often than needed sends nothing extra.
 
 ## Logging
 
-Every step is logged to **stderr** as one line: time, level, scope and `key=value` fields. Program output, such as the `--saved-data` listing, stays on stdout, so `npm start -- --saved-data > posts.txt` writes only posts.
+Every step is logged to **stderr** as one line: time, level, scope and `key=value` fields. Program output, such as the `--saved-data` listing, stays on stdout, so `pnpm start --saved-data > posts.txt` writes only posts.
 
 ```
 2026-11-17T21:19:29.384Z INFO  [linkedin] Collected posts boxes=18 posts=18 skippedWithoutText=0
@@ -190,8 +190,8 @@ Every step is logged to **stderr** as one line: time, level, scope and `key=valu
 Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. `debug` adds per-scroll counts, per-post saved/duplicate lines and error stack traces.
 
 ```powershell
-$env:LOG_LEVEL = "debug"; npm start     # PowerShell
-LOG_LEVEL=debug npm start               # bash
+$env:LOG_LEVEL = "debug"; pnpm start     # PowerShell
+LOG_LEVEL=debug pnpm start               # bash
 ```
 
 A failed run logs the error and exits with code 1.
@@ -202,12 +202,12 @@ Every line is also appended to **`logs/<date>.txt`**, one file per UTC day (the 
 
 | Command             | What it does                      |
 | ------------------- | --------------------------------- |
-| `npm start`         | Run `src/main.ts` via `tsx`       |
-| `npm test`          | Run `src/**/*.test.ts` with the Node test runner |
-| `npm run typecheck` | Type-check with `tsc --noEmit`    |
-| `npm run check:classifier` | Compare the job-offer rule with `data/labels.json` |
-| `npm run sql -- <file.sql> [db]` | Run a SQL file read-only and print the rows (default db: `data/posts.db`) |
-| `npm run outreach`  | Prepare drafts (syncing contacts first), review them, then send the approved ones |
+| `pnpm start`         | Run `src/main.ts` via `tsx`       |
+| `pnpm test`          | Run `src/**/*.test.ts` with the Node test runner |
+| `pnpm typecheck` | Type-check with `tsc --noEmit`    |
+| `pnpm check:classifier` | Compare the job-offer rule with `data/labels.json` |
+| `pnpm sql <file.sql> [db]` | Run a SQL file read-only and print the rows (default db: `data/posts.db`) |
+| `pnpm outreach`  | Prepare drafts (syncing contacts first), review them, then send the approved ones |
 
 ## Project structure
 

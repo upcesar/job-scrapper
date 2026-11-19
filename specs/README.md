@@ -23,7 +23,7 @@ specs/
 2. **Plan**: write `plan.md`. Check it against `constitution.md`. Say which layers and files change.
 3. **Tasks**: break the plan into small tasks in `tasks.md`. Put the test before the code where practical.
 4. **Implement**: work through the tasks and tick them off. If the code has to diverge from the spec, update the spec first.
-5. **Verify**: `npm test` and `npm run typecheck` pass, and each acceptance criterion is met.
+5. **Verify**: `pnpm test` and `pnpm typecheck` pass, and each acceptance criterion is met.
 
 ## Index
 

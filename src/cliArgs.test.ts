@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argAfter, COMMAND_FLAGS, HELP_TEXT, pickCommand, wantsHelp } from "./cliArgs.js";
+import { argAfter, COMMAND_FLAGS, HELP_TEXT, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
 
 test("no command means capture", () => {
   assert.equal(pickCommand([]), null);
@@ -19,7 +19,7 @@ test("the same command twice is still one command", () => {
 
 test("two commands stop the run", () => {
   assert.throws(() => pickCommand(["--sync-contacts", "--saved-data"]), {
-    message: "Use one command per run, got: --sync-contacts, --saved-data. Run them one after another, or use npm run outreach.",
+    message: "Use one command per run, got: --sync-contacts, --saved-data. Run them one after another, or use pnpm outreach.",
   });
 });
 
@@ -53,7 +53,7 @@ test("the sending commands are commands", () => {
   assert.equal(pickCommand(["--outbox-resolve", "3", "sent"]), "--outbox-resolve");
   assert.equal(pickCommand(["--test-email", "me@example.com"]), "--test-email");
   assert.throws(() => pickCommand(["--send", "--outbox"]), {
-    message: "Use one command per run, got: --send, --outbox. Run them one after another, or use npm run outreach.",
+    message: "Use one command per run, got: --send, --outbox. Run them one after another, or use pnpm outreach.",
   });
 });
 
@@ -67,7 +67,7 @@ test("--help, -h and ? ask for help, wherever they are", () => {
 });
 
 test("the help lists every command and modifier", () => {
-  for (const flag of [...COMMAND_FLAGS, "--headed", "--help", "npm run outreach"]) {
+  for (const flag of [...COMMAND_FLAGS, "--headed", "--help", "pnpm outreach"]) {
     assert.ok(HELP_TEXT.includes(flag), `help is missing ${flag}`);
   }
 });
@@ -78,4 +78,10 @@ test("--test-llm is a command", () => {
 
 test("--approve-all is a command", () => {
   assert.equal(pickCommand(["--approve-all"]), "--approve-all");
+});
+
+test("a bare -- (npm's separator, passed through by pnpm) is ignored", () => {
+  assert.deepEqual(withoutSeparator(["--", "--mark", "3", "replied"]), ["--mark", "3", "replied"]);
+  assert.equal(pickCommand(withoutSeparator(["--", "--send"])), "--send");
+  assert.deepEqual(withoutSeparator(["react remote"]), ["react remote"]);
 });

@@ -8,7 +8,7 @@ import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
-import { argAfter, HELP_TEXT, pickCommand, wantsHelp } from "./cliArgs.js";
+import { argAfter, HELP_TEXT, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
@@ -22,10 +22,10 @@ import { SqlitePostRepository } from "./infrastructure/persistence/SqlitePostRep
 import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
 import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
-const MARK_USAGE = 'Usage: npm start -- --mark <id> <status> ["note"]';
-const RESOLVE_USAGE = "Usage: npm start -- --outbox-resolve <id> sent|retry";
+const MARK_USAGE = 'Usage: pnpm start --mark <id> <status> ["note"]';
+const RESOLVE_USAGE = "Usage: pnpm start --outbox-resolve <id> sent|retry";
 
-const args = process.argv.slice(2);
+const args = withoutSeparator(process.argv.slice(2));
 // Set again once .env is loaded, since LOG_LEVEL and DB_PATH may come from it.
 let logLevel = parseLogLevel(process.env.LOG_LEVEL);
 // Every line also goes to logs/<UTC date>.txt (git-ignored), so a past run can be read back.
@@ -94,7 +94,7 @@ try {
       break;
     }
     case "--contact": {
-      const id = parseId(argAfter(args, "--contact"), "Usage: npm start -- --contact <id>");
+      const id = parseId(argAfter(args, "--contact"), "Usage: pnpm start --contact <id>");
       const stored = await contacts.findById(id);
       if (!stored) throw new Error(`No contact with id ${id}.`);
       printContact(stored, await contacts.history(id));
@@ -130,7 +130,7 @@ try {
       try {
         const summary = await new ReviewDrafts(contacts, reviewer, newLogger("review")).execute();
         if (summary.approved + summary.skipped + summary.never + summary.remaining === 0) {
-          console.log("No drafts to review. Run `npm start -- --prepare` first.");
+          console.log("No drafts to review. Run `pnpm start --prepare` first.");
         }
       } finally {
         reviewer.close();
@@ -170,7 +170,7 @@ try {
     }
     case "--test-email": {
       const address = argAfter(args, "--test-email");
-      if (address === undefined) throw new Error("Usage: npm start -- --test-email <address>");
+      if (address === undefined) throw new Error("Usage: pnpm start --test-email <address>");
       const config = readSendConfig();
       const resume = checkResume(config.resumePath);
       const messageId = await new SendTestEmail({
@@ -237,7 +237,7 @@ function contactLine({ id, contact, posts, updatedAt }: StoredContact): string {
 
 function printContacts(all: StoredContact[]): void {
   if (all.length === 0) {
-    console.log("No contacts yet. Run `npm start -- --sync-contacts`.");
+    console.log("No contacts yet. Run `pnpm start --sync-contacts`.");
     return;
   }
   for (const stored of all) console.log(contactLine(stored));
@@ -276,7 +276,7 @@ function printOutbox(rows: OutboxRow[]): void {
 
 function printPosts(posts: Post[]): void {
   if (posts.length === 0) {
-    console.log("No job offers saved yet. Run `npm start` to capture some.");
+    console.log("No job offers saved yet. Run `pnpm start` to capture some.");
     return;
   }
 

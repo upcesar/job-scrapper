@@ -2,6 +2,7 @@
   "name": "job-scrapper",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.16.1",
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",

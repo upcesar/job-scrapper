@@ -195,7 +195,7 @@ test("an AI error stops the run; a rerun continues", async () => {
   });
 
   await assert.rejects(prepare.execute(), {
-    message: "Contact #2: boom Run `npm start -- --mark 2 skipped` to move past it.",
+    message: "Contact #2: boom Run `pnpm start --mark 2 skipped` to move past it.",
   });
   assert.deepEqual(contacts.drafts.map(([id]) => id), [1]);
 

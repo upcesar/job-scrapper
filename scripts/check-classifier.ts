@@ -1,7 +1,7 @@
 // Dev tool (spec 006): compares the job-offer rule with hand labels in data/labels.json.
-// Usage: npm run check:classifier [-- <database path>]   (default: data/posts.db)
+// Usage: pnpm check:classifier [<database path>]   (default: data/posts.db)
 // Since spec 007 rejected posts are never stored, so missed offers only show up on the
-// labelled snapshot: npm run check:classifier -- data/labelled-posts.db
+// labelled snapshot: pnpm check:classifier data/labelled-posts.db
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { classifyPost } from "../src/domain/classifyPost.js";

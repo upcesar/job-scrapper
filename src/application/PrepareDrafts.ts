@@ -49,7 +49,7 @@ export class PrepareDrafts {
         // Say which contact failed, so a post the AI always refuses can be moved past instead of blocking every rerun.
         this.logger.warn("Drafting stopped", { ...summary });
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`Contact #${stored.id}: ${message} Run \`npm start -- --mark ${stored.id} skipped\` to move past it.`, {
+        throw new Error(`Contact #${stored.id}: ${message} Run \`pnpm start --mark ${stored.id} skipped\` to move past it.`, {
           cause: error,
         });
       }

@@ -36,10 +36,15 @@ export function pickCommand(args: readonly string[]): CommandFlag | null {
   const commands = [...new Set(args.filter(isCommand))];
   if (commands.length > 1) {
     throw new Error(
-      `Use one command per run, got: ${commands.join(", ")}. Run them one after another, or use npm run outreach.`,
+      `Use one command per run, got: ${commands.join(", ")}. Run them one after another, or use pnpm outreach.`,
     );
   }
   return commands[0] ?? null;
+}
+
+/** Drops a bare `--`: pnpm passes it through to the app, and `npm start -- <flag>` is an old npm habit. */
+export function withoutSeparator(args: readonly string[]): string[] {
+  return args.filter((arg) => arg !== "--");
 }
 
 /** The value `offset` places after `flag`, or undefined when it is missing or is itself a flag. */
@@ -57,40 +62,40 @@ export function wantsHelp(args: readonly string[]): boolean {
   return args.some((arg) => HELP_ARGS.includes(arg));
 }
 
-export const HELP_TEXT = `Usage: npm start -- [command] [arguments]
+export const HELP_TEXT = `Usage: pnpm start [command] [arguments]
 Each run does one command. With no command, it captures LinkedIn posts.
 
 Capture
-  npm start                                capture posts for ".NET contracts"
-  npm start -- "<keywords>"                capture posts for other keywords
-  npm start -- --headed ["<keywords>"]     same, in a visible window (needed to sign in)
+  pnpm start                               capture posts for ".NET contracts"
+  pnpm start "<keywords>"                  capture posts for other keywords
+  pnpm start --headed ["<keywords>"]       same, in a visible window (needed to sign in)
 
 Stored posts
-  npm start -- --saved-data                list every saved job offer
-  npm start -- --remove-duplicates         delete copies of the same post, keeping the earliest
-  npm start -- --remove-non-job-offers     delete posts the job-offer rule rejects
-  npm start -- --reclassify                re-apply the job-offer rule to the stored posts
+  pnpm start --saved-data                  list every saved job offer
+  pnpm start --remove-duplicates           delete copies of the same post, keeping the earliest
+  pnpm start --remove-non-job-offers       delete posts the job-offer rule rejects
+  pnpm start --reclassify                  re-apply the job-offer rule to the stored posts
 
 Contacts
-  npm start -- --sync-contacts             one contact per e-mail address in the saved offers
-  npm start -- --contacts [status]         list contacts, optionally only one status
-  npm start -- --contact <id>              one contact: its posts and status history
-  npm start -- --mark <id> <status> ["note"]  change a contact's status
+  pnpm start --sync-contacts               one contact per e-mail address in the saved offers
+  pnpm start --contacts [status]           list contacts, optionally only one status
+  pnpm start --contact <id>                one contact: its posts and status history
+  pnpm start --mark <id> <status> ["note"]  change a contact's status
 
 Drafts (need .env)
-  npm start -- --test-llm                  send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
-  npm start -- --prepare                   sync contacts, then have the AI draft an e-mail for each new one
-  npm start -- --review                    approve, edit, skip or never each draft
-  npm start -- --approve-all               approve every draft as written (drafts with warnings stay for --review)
+  pnpm start --test-llm                    send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
+  pnpm start --prepare                     sync contacts, then have the AI draft an e-mail for each new one
+  pnpm start --review                      approve, edit, skip or never each draft
+  pnpm start --approve-all                 approve every draft as written (drafts with warnings stay for --review)
 
 Sending (need .env)
-  npm start -- --test-email <address>      one test e-mail to yourself, to check SPF, DKIM and DMARC
-  npm start -- --send                      send the approved e-mails, paced and capped
-  npm start -- --outbox                    what is waiting, stuck or failed
-  npm start -- --outbox-resolve <id> sent|retry  settle a stuck or failed e-mail
-  npm run outreach                         prepare, review, then send
+  pnpm start --test-email <address>        one test e-mail to yourself, to check SPF, DKIM and DMARC
+  pnpm start --send                        send the approved e-mails, paced and capped
+  pnpm start --outbox                      what is waiting, stuck or failed
+  pnpm start --outbox-resolve <id> sent|retry  settle a stuck or failed e-mail
+  pnpm outreach                            prepare, review, then send
 
 Help
-  npm start -- --help   (or -h, or ?)      show this list
+  pnpm start --help  (or -h, or ?)         show this list
 
 Settings: LOG_LEVEL=debug for more detail, DB_PATH to use another database. See README.md.`;
