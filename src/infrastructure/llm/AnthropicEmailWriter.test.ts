@@ -104,3 +104,18 @@ test("ping explains a rejected key", async () => {
     message: "The AI provider rejected LLM_API_KEY. Check it in .env.",
   });
 });
+
+test("the resume goes first as a cacheable PDF document, then the user text", async () => {
+  const { client, requests } = stubClient(response('{"subject":"S","body":"B"}'));
+
+  await new AnthropicEmailWriter("m", client).write({ ...prompt, resumePdf: "JVBERg==" });
+
+  const content = requests[0]?.messages[0].content;
+  assert.deepEqual(content[0], {
+    type: "document",
+    source: { type: "base64", media_type: "application/pdf", data: "JVBERg==" },
+    title: "Resume",
+    cache_control: { type: "ephemeral" },
+  });
+  assert.deepEqual(content[1], { type: "text", text: prompt.user });
+});

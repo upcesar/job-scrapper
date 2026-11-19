@@ -26,7 +26,7 @@ export class AnthropicEmailWriter implements EmailWriter {
       model: this.model,
       max_tokens: MAX_TOKENS,
       system: prompt.system,
-      messages: [{ role: "user", content: prompt.user }],
+      messages: [{ role: "user", content: userContent(prompt) }],
       output_config: { effort: "low", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
     });
 
@@ -67,6 +67,20 @@ export class AnthropicEmailWriter implements EmailWriter {
       throw error;
     }
   }
+}
+
+/** The resume goes first as a PDF document, marked cacheable so later drafts in a run reuse it. Plain text when there is none. */
+function userContent(prompt: EmailPrompt): string | Anthropic.ContentBlockParam[] {
+  if (!prompt.resumePdf) return prompt.user;
+  return [
+    {
+      type: "document",
+      source: { type: "base64", media_type: "application/pdf", data: prompt.resumePdf },
+      title: "Resume",
+      cache_control: { type: "ephemeral" },
+    },
+    { type: "text", text: prompt.user },
+  ];
 }
 
 function parseEmail(text: string): { subject: string; body: string } {

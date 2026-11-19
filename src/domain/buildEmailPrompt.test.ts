@@ -29,7 +29,8 @@ test("the system prompt is the same for every input", () => {
 test("the system prompt states the rules", () => {
   const { system } = buildEmailPrompt(input);
   for (const part of [
-    "only facts from the profile",
+    "only source of facts about the sender",
+    "follow the resume",
     "Never mention rate",
     "visa",
     "60 to 150 words",
@@ -51,6 +52,12 @@ test("the user message carries the post, the author and the profile", () => {
   }
   assert.ok(!user.includes(profile.signature));
   assert.ok(!user.includes("alex@example.com"));
+});
+
+test("the resume PDF is passed along only when there is one", () => {
+  assert.equal(buildEmailPrompt(input).resumePdf, undefined);
+  assert.equal(buildEmailPrompt({ ...input, resumePdf: "JVBERg==" }).resumePdf, "JVBERg==");
+  assert.equal(withRetryProblems(buildEmailPrompt({ ...input, resumePdf: "JVBERg==" }), ["x"]).resumePdf, "JVBERg==");
 });
 
 test("the user message names the language", () => {

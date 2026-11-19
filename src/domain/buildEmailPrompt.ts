@@ -6,6 +6,8 @@ import type { Profile } from "./Profile.js";
 export interface EmailPrompt {
   system: string;
   user: string;
+  /** The user's resume as base64 PDF. The only source of facts about the user; adapters attach it to the request. */
+  resumePdf?: string;
 }
 
 export interface EmailPromptInput {
@@ -14,6 +16,8 @@ export interface EmailPromptInput {
   authorName: string | null;
   language: Language;
   profile: Profile;
+  /** The resume PDF, base64-encoded. */
+  resumePdf?: string;
   /** True when the post values time-zone overlap. */
   mayMentionLocation: boolean;
 }
@@ -21,13 +25,15 @@ export interface EmailPromptInput {
 const LANGUAGE_NAMES: Record<Language, string> = { en: "English", pt: "Portuguese", es: "Spanish" };
 
 /** The same for every request, so providers can cache it. The language goes in the user message. */
-const SYSTEM = `You write a short first e-mail from an independent software contractor to the person who posted a job on LinkedIn.
+const SYSTEM = `You write a short first e-mail from a senior software engineer to the person who posted a job on LinkedIn.
 
 Goal: a reply that reads like a busy professional wrote it by hand, so the recruiter answers and offers a call.
 
 Content:
-- Use only facts from the profile. Never invent skills, employers, years or results.
-- Connect two or three of those facts to what the post asks for, and say which problem you can solve for them.
+- The attached resume (PDF) is the only source of facts about the sender. Use only what it states: skills, employers, roles, years, domains and results. Never invent or round up anything it does not say.
+- The profile in the user message is the sender's own short summary of the resume. If it disagrees with the resume, follow the resume.
+- Pick the resume facts that match the post. Do not list the whole career.
+- Connect two or three resume facts to what the post asks for, and say which problem you can solve for them.
 - Greet the author by name when the name looks like a person. If it looks like a company or is unknown, use a plain greeting with no name.
 - End with one simple question or a request for a short call.
 - Never mention rate, pay, salary, visa, sponsorship or work permits.
@@ -58,11 +64,11 @@ export function buildEmailPrompt(input: EmailPromptInput): EmailPrompt {
     location,
   ].join("\n\n");
 
-  return { system: SYSTEM, user };
+  return { system: SYSTEM, user, ...(input.resumePdf ? { resumePdf: input.resumePdf } : {}) };
 }
 
 /** Appends the style problems of the previous attempt to the user message. */
 export function withRetryProblems(prompt: EmailPrompt, problems: readonly string[]): EmailPrompt {
   const list = problems.map((problem) => `- ${problem}`).join("\n");
-  return { system: prompt.system, user: `${prompt.user}\n\nYour previous draft had these problems. Fix all of them:\n${list}` };
+  return { ...prompt, user: `${prompt.user}\n\nYour previous draft had these problems. Fix all of them:\n${list}` };
 }

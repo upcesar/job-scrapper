@@ -93,7 +93,7 @@ Drafting needs an AI API key, and sending needs the mailbox password. Both live 
    | `SMTP_HOST`, `SMTP_PORT` | Optional: default `smtp.hostinger.com`, `465` (TLS) | `--send`, `--test-email` |
    | `SMTP_USER`, `SMTP_PASS` | Your Hostinger mailbox address and password. It is also the From address, so SPF, DKIM and DMARC pass | `--send`, `--test-email` |
    | `MAIL_FROM_NAME` | The name shown next to the address | `--send`, `--test-email` |
-   | `RESUME_PATH` | The PDF to attach (at most 5 MB), e.g. `artifacts/resume.pdf` | `--send`, `--test-email` |
+   | `RESUME_PATH` | Your resume PDF (at most 5 MB), e.g. `artifacts/resume.pdf`. The AI takes every fact about you from it, and it is attached to every e-mail | `--prepare`, `--send`, `--test-email` |
    | `SEND_DAILY_CAP`, `SEND_HOURLY_CAP` | Optional: e-mails per rolling 24 h and per rolling hour, default `15` and `10` (start low while the mailbox warms up) | `--send` |
    | `SEND_DELAY_MIN_S`, `SEND_DELAY_MAX_S` | Optional: seconds between two e-mails, picked at random in this range, default `30` and `90` | `--send` |
    | `DB_PATH` | Optional: another database file, e.g. a copy for testing | all commands |
@@ -119,7 +119,7 @@ Three things are only warnings, and the run goes on: a `#` inside an unquoted va
 
 ## Profile
 
-The AI only knows what you write in `data/profile.md` (git-ignored, like the rest of `data/`). Copy the sample and replace its fictional person with yourself:
+The AI takes the facts about you from your resume (`RESUME_PATH`) and uses `data/profile.md` as your short summary of it (if the two disagree, the resume wins). The profile (git-ignored, like the rest of `data/`) also holds your location and signature. Copy the sample and replace its fictional person with yourself:
 
 ```powershell
 Copy-Item profile.example.md data/profile.md     # PowerShell
@@ -133,7 +133,7 @@ Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `##
 
 ## Drafts and review
 
-`pnpm start --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
+`pnpm start --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile and resume PDF to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
 
 - is written in the post's language (English, Portuguese or Spanish, detected when the post was saved; unclear posts count as English);
 - is checked for anything that reads as machine-written or breaks a rule: emojis, dashes, curly quotes, Markdown, `[placeholders]`, stock phrases, pay or visa talk, the city when the post doesn't care about time zones, a body outside 60–150 words or a subject over 60 characters. A draft that fails gets one retry with the problems listed; if it still fails, it is kept with **warnings** for you to fix in review;

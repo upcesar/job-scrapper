@@ -29,6 +29,8 @@ export class PrepareDrafts {
     private readonly writer: EmailWriter,
     private readonly logger: Logger,
     private readonly now: () => Date = () => new Date(),
+    /** The resume PDF, base64-encoded; the AI takes its facts about the user from it. */
+    private readonly resumePdf?: string,
   ) {}
 
   async execute(): Promise<PrepareDraftsSummary> {
@@ -62,7 +64,7 @@ export class PrepareDrafts {
   private async draft(stored: StoredContact, post: Post, profile: Profile, summary: PrepareDraftsSummary): Promise<void> {
     const mayMentionLocation = mentionsTimeZone(post.body);
     const language = post.language;
-    const prompt = buildEmailPrompt({ postBody: post.body, authorName: post.authorName, language, profile, mayMentionLocation });
+    const prompt = buildEmailPrompt({ postBody: post.body, authorName: post.authorName, language, profile, mayMentionLocation, resumePdf: this.resumePdf });
     const context = { mayMentionLocation, city: profile.city, country: profile.country };
 
     let email = await this.writer.write(prompt);

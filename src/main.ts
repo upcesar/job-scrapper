@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { ApproveAllDrafts } from "./application/ApproveAllDrafts.js";
 import { CapturePosts } from "./application/CapturePosts.js";
 import type { OutboxRow, StoredContact } from "./application/ContactRepository.js";
@@ -118,6 +119,10 @@ try {
     case "--prepare": {
       // Read the settings first, so a missing key stops the run before anything changes.
       const writer = createEmailWriter(readLlmConfig());
+      // The AI takes every fact about you from the resume, so a missing or wrong file stops the run here.
+      const resumePath = process.env.RESUME_PATH?.trim();
+      if (!resumePath) throw new Error('Missing RESUME_PATH in .env. See "Settings (.env)" in the README.');
+      const resumePdf = readFileSync(checkResume(resumePath).path).toString("base64");
       await new SyncContacts(repository, contacts, newLogger("contacts")).execute();
       await new PrepareDrafts(
         contacts,
@@ -125,6 +130,8 @@ try {
         new FileProfileSource(),
         writer,
         newLogger("drafts"),
+        undefined,
+        resumePdf,
       ).execute();
       break;
     }
