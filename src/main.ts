@@ -7,7 +7,7 @@ import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
-import { argAfter, pickCommand } from "./cliArgs.js";
+import { argAfter, HELP_TEXT, pickCommand, wantsHelp } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
@@ -37,6 +37,12 @@ function fail(error: unknown): void {
 }
 process.on("unhandledRejection", fail);
 process.on("uncaughtException", fail);
+
+// Help comes before .env is read, so it works even when the settings are broken.
+if (wantsHelp(args)) {
+  console.log(HELP_TEXT);
+  process.exit(0);
+}
 
 try {
   // Settings come from a git-ignored .env when it exists; only the commands that need a value read it (spec 009).

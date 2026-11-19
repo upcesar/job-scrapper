@@ -47,3 +47,46 @@ export function argAfter(args: readonly string[], flag: string, offset = 1): str
   const value = args[index + offset];
   return value === undefined || value.startsWith("--") ? undefined : value;
 }
+
+/** Arguments that print the help instead of running anything. `?` and `-h` would otherwise be capture keywords. */
+const HELP_ARGS: readonly string[] = ["--help", "-h", "?"];
+
+export function wantsHelp(args: readonly string[]): boolean {
+  return args.some((arg) => HELP_ARGS.includes(arg));
+}
+
+export const HELP_TEXT = `Usage: npm start -- [command] [arguments]
+Each run does one command. With no command, it captures LinkedIn posts.
+
+Capture
+  npm start                                capture posts for ".NET contracts"
+  npm start -- "<keywords>"                capture posts for other keywords
+  npm start -- --headed ["<keywords>"]     same, in a visible window (needed to sign in)
+
+Stored posts
+  npm start -- --saved-data                list every saved job offer
+  npm start -- --remove-duplicates         delete copies of the same post, keeping the earliest
+  npm start -- --remove-non-job-offers     delete posts the job-offer rule rejects
+  npm start -- --reclassify                re-apply the job-offer rule to the stored posts
+
+Contacts
+  npm start -- --sync-contacts             one contact per e-mail address in the saved offers
+  npm start -- --contacts [status]         list contacts, optionally only one status
+  npm start -- --contact <id>              one contact: its posts and status history
+  npm start -- --mark <id> <status> ["note"]  change a contact's status
+
+Drafts (need .env)
+  npm start -- --prepare                   sync contacts, then have the AI draft an e-mail for each new one
+  npm start -- --review                    approve, edit, skip or never each draft
+
+Sending (need .env)
+  npm start -- --test-email <address>      one test e-mail to yourself, to check SPF, DKIM and DMARC
+  npm start -- --send                      send the approved e-mails, paced and capped
+  npm start -- --outbox                    what is waiting, stuck or failed
+  npm start -- --outbox-resolve <id> sent|retry  settle a stuck or failed e-mail
+  npm run outreach                         prepare, review, then send
+
+Help
+  npm start -- --help   (or -h, or ?)      show this list
+
+Settings: LOG_LEVEL=debug for more detail, DB_PATH to use another database. See README.md.`;

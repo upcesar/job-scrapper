@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argAfter, pickCommand } from "./cliArgs.js";
+import { argAfter, COMMAND_FLAGS, HELP_TEXT, pickCommand, wantsHelp } from "./cliArgs.js";
 
 test("no command means capture", () => {
   assert.equal(pickCommand([]), null);
@@ -55,4 +55,19 @@ test("the sending commands are commands", () => {
   assert.throws(() => pickCommand(["--send", "--outbox"]), {
     message: "Use one command per run, got: --send, --outbox. Run them one after another, or use npm run outreach.",
   });
+});
+
+test("--help, -h and ? ask for help, wherever they are", () => {
+  assert.equal(wantsHelp(["--help"]), true);
+  assert.equal(wantsHelp(["-h"]), true);
+  assert.equal(wantsHelp(["?"]), true);
+  assert.equal(wantsHelp(["--send", "--help"]), true);
+  assert.equal(wantsHelp([]), false);
+  assert.equal(wantsHelp(["react remote"]), false);
+});
+
+test("the help lists every command and modifier", () => {
+  for (const flag of [...COMMAND_FLAGS, "--headed", "--help", "npm run outreach"]) {
+    assert.ok(HELP_TEXT.includes(flag), `help is missing ${flag}`);
+  }
 });

@@ -27,6 +27,7 @@ npm start -- --send               # send the approved e-mails, paced and capped 
 npm start -- --outbox             # what is waiting, stuck or failed
 npm start -- --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
 npm run outreach                  # prepare, review, then send
+npm start -- --help               # list every command (also -h or ?)
 ```
 
 Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), or a flag the app doesn't know (a typo, or one from a later phase such as `--follow-up`), stops with an error before anything happens; run them one after another, or use `npm run outreach`.
