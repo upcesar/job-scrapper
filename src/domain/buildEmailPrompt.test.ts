@@ -31,6 +31,10 @@ test("the system prompt states the rules", () => {
   for (const part of [
     "only source of facts about the sender",
     "follow the resume",
+    "could not be sent unchanged to a different post",
+    "one specific detail from the post",
+    "problems solved, not in years of experience",
+    "Hi Acme team,",
     "Never mention rate",
     "visa",
     "60 to 150 words",

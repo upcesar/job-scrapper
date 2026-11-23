@@ -39,3 +39,4 @@ specs/
 | 008 | [Email outreach: contacts](008-email-outreach/spec.md) ([design](008-email-outreach/design.md)) | Implemented |
 | 009 | [Email outreach: AI-written drafts](009-ai-drafts/spec.md) | Implemented |
 | 010 | [Email outreach: sending](010-sending/spec.md) | Implemented |
+| 011 | [Resume-grounded drafts](011-resume-grounded-drafts/spec.md) | Implemented |
