@@ -43,3 +43,4 @@ specs/
 | 012 | [Find a contact by e-mail address](012-contact-by-email/spec.md) | Implemented |
 | 013 | [List a contact's posts as a table](013-contact-posts-table/spec.md) | Implemented |
 | 014 | [Show one post in detail](014-post-detail/spec.md) | Implemented |
+| 015 | [Do not e-mail the same recruiter or company twice](015-no-repeat-outreach/spec.md) | Implemented |

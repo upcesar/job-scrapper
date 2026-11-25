@@ -60,6 +60,14 @@ export function readLlmConfig(env: Record<string, string | undefined> = process.
   return { provider: read("LLM_PROVIDER"), model: read("LLM_MODEL"), apiKey: read("LLM_API_KEY") };
 }
 
+/** Days a company is left alone after an e-mail (spec 015). Default 30; 0 turns the company checks off. */
+export function readSameCompanyDays(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.SAME_COMPANY_DAYS?.trim();
+  if (!raw) return 30;
+  if (!/^\d+$/.test(raw) || Number(raw) > 3650) throw new Error("SAME_COMPANY_DAYS must be a whole number of days from 0 to 3650.");
+  return Number(raw);
+}
+
 export interface SendConfig {
   smtp: { host: string; port: number; user: string; pass: string };
   fromName: string;

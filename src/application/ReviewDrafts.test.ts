@@ -57,6 +57,7 @@ function fakeRepo(drafts: Draft[]) {
     findById: notUsed,
     findByEmail: notUsed,
     findByPostId: notUsed,
+    findOutreachHistory: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     createDraft: notUsed,

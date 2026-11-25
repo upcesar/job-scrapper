@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkResume, EnvFileError, loadEnv, readLlmConfig, readSendConfig } from "./env.js";
+import { checkResume, EnvFileError, loadEnv, readLlmConfig, readSameCompanyDays, readSendConfig } from "./env.js";
 
 const full = { LLM_PROVIDER: " anthropic ", LLM_MODEL: "claude-haiku-5-5", LLM_API_KEY: "k" };
 
@@ -184,4 +184,14 @@ test("a value cut at # is a warning, not an error", () => {
     "Line 1: the value of SMTP_PASS contains #; everything from it on is ignored. Put the value in quotes.",
   ]);
   assert.equal(env.SMTP_PASS, "Xy7");
+});
+
+test("SAME_COMPANY_DAYS defaults to 30, accepts 0 and whole numbers, and rejects anything else by name", () => {
+  assert.equal(readSameCompanyDays({}), 30);
+  assert.equal(readSameCompanyDays({ SAME_COMPANY_DAYS: " " }), 30);
+  assert.equal(readSameCompanyDays({ SAME_COMPANY_DAYS: "0" }), 0);
+  assert.equal(readSameCompanyDays({ SAME_COMPANY_DAYS: "14" }), 14);
+  for (const bad of ["abc", "-1", "1.5", "99999"]) {
+    assert.throws(() => readSameCompanyDays({ SAME_COMPANY_DAYS: bad }), { message: /^SAME_COMPANY_DAYS must be a whole number/ }, bad);
+  }
 });

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Contact, type ContactStatus } from "../domain/Contact.js";
 import type { EmailPrompt } from "../domain/buildEmailPrompt.js";
 import { Post } from "../domain/Post.js";
+import type { OutreachFact } from "../domain/repeatOutreach.js";
 import type { ContactRepository, DraftContent, DraftMeta, StoredContact } from "./ContactRepository.js";
 import type { EmailWriter, WrittenEmail } from "./EmailWriter.js";
 import type { LogFields, Logger } from "./Logger.js";
@@ -53,7 +54,7 @@ function fakeWriter(replies: (WrittenEmail | Error)[]) {
   return { writer, prompts, replies };
 }
 
-function fakeContacts(stored: StoredContact[]) {
+function fakeContacts(stored: StoredContact[], extra: OutreachFact[] = []) {
   const status = new Map<number, ContactStatus>(stored.map((s) => [s.id, s.contact.status]));
   const drafts: [number, DraftContent, DraftMeta, Date][] = [];
   const repo: ContactRepository = {
@@ -67,6 +68,10 @@ function fakeContacts(stored: StoredContact[]) {
     findById: notUsed,
     findByEmail: notUsed,
     findByPostId: notUsed,
+    findOutreachHistory: async () => [
+      ...stored.map((s) => ({ id: s.id, email: s.contact.email, status: status.get(s.id)!, emailedAt: null, hasOutbox: false })),
+      ...extra,
+    ],
     history: notUsed,
     changeStatus: notUsed,
     findDrafts: notUsed,
@@ -118,12 +123,15 @@ function run(options: {
   posts: StoredPost[];
   replies: (WrittenEmail | Error)[];
   profile?: ProfileSource;
+  /** Other contacts the database knows, such as ones e-mailed earlier (spec 015). */
+  history?: OutreachFact[];
+  sameCompanyDays?: number;
 }) {
-  const contacts = fakeContacts(options.contacts);
+  const contacts = fakeContacts(options.contacts, options.history);
   const writer = fakeWriter(options.replies);
   const log = fakeLogger();
   const profiles = options.profile ?? { load: async () => profileText };
-  const prepare = new PrepareDrafts(contacts.repo, fakePosts(options.posts), profiles, writer.writer, log.logger, () => now);
+  const prepare = new PrepareDrafts(contacts.repo, fakePosts(options.posts), profiles, writer.writer, log.logger, () => now, undefined, options.sameCompanyDays);
   return { prepare, contacts, writer, log };
 }
 
@@ -207,7 +215,7 @@ test("keeps a draft that fails twice, with warnings", async () => {
 
 test("an AI error stops the run; a rerun continues", async () => {
   const { prepare, contacts, writer } = run({
-    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@acme.io", [2])],
+    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@beta.io", [2])],
     posts: [englishPost(1), englishPost(2)],
     replies: [good, new Error("boom")],
   });
@@ -268,16 +276,112 @@ test("a contact with a seeker post and an offer post is drafted from the offer",
   assert.ok(writer.prompts[0]?.user.includes("Post 2."));
 });
 
+const earlier = (id: number, email: string, status: OutreachFact["status"], daysAgo: number | null): OutreachFact => ({
+  id,
+  email,
+  status,
+  emailedAt: daysAgo === null ? null : new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000),
+  hasOutbox: status !== "new",
+});
+
+test("a contact whose mailbox was already e-mailed is skipped without an AI call and stays new", async () => {
+  const { prepare, contacts, writer, log } = run({
+    contacts: [contact(5, "anna.k+jobs@gmail.com", [1])],
+    posts: [englishPost(1)],
+    replies: [],
+    history: [earlier(2, "annak@googlemail.com", "emailed", 3)],
+  });
+
+  const summary = await prepare.execute();
+
+  assert.equal(summary.skippedRepeat, 1);
+  assert.equal(summary.drafted, 0);
+  assert.equal(writer.prompts.length, 0);
+  assert.equal(contacts.drafts.length, 0);
+  const skip = log.entries.find((e) => e.message === "Skipped: already e-mailed");
+  assert.equal(skip?.level, "info");
+  assert.deepEqual(skip?.fields, { contactId: 5, otherContactId: 2, date: "2026-11-15" });
+});
+
+test("three new contacts at one company give one draft and two skips", async () => {
+  const { prepare, contacts, log } = run({
+    contacts: [contact(1, "a@epsoft.io", [1]), contact(2, "b@epsoft.io", [2]), contact(3, "c@epsoft.io", [3])],
+    posts: [englishPost(1), englishPost(2), englishPost(3)],
+    replies: [good],
+  });
+
+  const summary = await prepare.execute();
+
+  assert.deepEqual(contacts.drafts.map((d) => d[0]), [1]);
+  assert.equal(summary.skippedRepeat, 2);
+  const skips = log.entries.filter((e) => e.message === "Skipped: same company in the queue");
+  assert.deepEqual(skips.map((e) => [e.fields?.contactId, e.fields?.otherContactId]), [[2, 1], [3, 1]]);
+});
+
+test("a company e-mailed inside the cool-down is skipped, and drafted once it has passed", async () => {
+  const base = { contacts: [contact(5, "b@acme.io", [1])], posts: [englishPost(1)] };
+
+  const recent = run({ ...base, replies: [], history: [earlier(2, "a@acme.io", "emailed", 10)] });
+  assert.equal((await recent.prepare.execute()).skippedRepeat, 1);
+  assert.equal(recent.contacts.drafts.length, 0);
+
+  const old = run({ ...base, replies: [good], history: [earlier(2, "a@acme.io", "emailed", 31)] });
+  assert.equal((await old.prepare.execute()).drafted, 1);
+});
+
+test("a colleague waiting in review blocks the company in a later run", async () => {
+  const { prepare, contacts } = run({
+    contacts: [contact(5, "b@acme.io", [1])],
+    posts: [englishPost(1)],
+    replies: [],
+    history: [earlier(2, "a@acme.io", "drafted", null)],
+  });
+
+  assert.equal((await prepare.execute()).skippedRepeat, 1);
+  assert.equal(contacts.drafts.length, 0);
+});
+
+test("two contacts at a free-mail provider are both drafted", async () => {
+  const { prepare, contacts } = run({
+    contacts: [contact(1, "a@gmail.com", [1]), contact(2, "b@gmail.com", [2])],
+    posts: [englishPost(1), englishPost(2)],
+    replies: [good, good],
+  });
+
+  assert.equal((await prepare.execute()).skippedRepeat, 0);
+  assert.equal(contacts.drafts.length, 2);
+});
+
+test("0 days turns the company check off but keeps the mailbox check", async () => {
+  const company = run({
+    contacts: [contact(5, "b@acme.io", [1])],
+    posts: [englishPost(1)],
+    replies: [good],
+    history: [earlier(2, "a@acme.io", "emailed", 1)],
+    sameCompanyDays: 0,
+  });
+  assert.equal((await company.prepare.execute()).drafted, 1);
+
+  const mailbox = run({
+    contacts: [contact(5, "a@acme.io", [1])],
+    posts: [englishPost(1)],
+    replies: [],
+    history: [earlier(2, "a@acme.io", "emailed", 1)],
+    sameCompanyDays: 0,
+  });
+  assert.equal((await mailbox.prepare.execute()).skippedRepeat, 1);
+});
+
 test("sums tokens and logs the summary", async () => {
   const { prepare, log } = run({
-    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@acme.io", [2])],
+    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@beta.io", [2])],
     posts: [englishPost(1), englishPost(2)],
     replies: [good, good],
   });
 
   const summary = await prepare.execute();
 
-  assert.deepEqual(summary, { drafted: 2, withWarnings: 0, withoutPost: 0, inputTokens: 2000, outputTokens: 400 });
+  assert.deepEqual(summary, { drafted: 2, withWarnings: 0, withoutPost: 0, skippedRepeat: 0, inputTokens: 2000, outputTokens: 400 });
   const info = log.entries.filter((e) => e.level === "info" && e.message === "Drafts prepared");
   assert.equal(info.length, 1);
   assert.deepEqual(info[0]?.fields, { ...summary });
@@ -285,7 +389,7 @@ test("sums tokens and logs the summary", async () => {
 
 test("a stopped run still logs what it drafted and spent", async () => {
   const { prepare, log } = run({
-    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@acme.io", [2])],
+    contacts: [contact(1, "a@acme.io", [1]), contact(2, "b@beta.io", [2])],
     posts: [englishPost(1), englishPost(2)],
     replies: [good, new Error("boom")],
   });
@@ -293,5 +397,5 @@ test("a stopped run still logs what it drafted and spent", async () => {
   await assert.rejects(prepare.execute());
 
   const stopped = log.entries.filter((e) => e.level === "warn" && e.message === "Drafting stopped");
-  assert.deepEqual(stopped.map((e) => e.fields), [{ drafted: 1, withWarnings: 0, withoutPost: 0, inputTokens: 1000, outputTokens: 200 }]);
+  assert.deepEqual(stopped.map((e) => e.fields), [{ drafted: 1, withWarnings: 0, withoutPost: 0, skippedRepeat: 0, inputTokens: 1000, outputTokens: 200 }]);
 });

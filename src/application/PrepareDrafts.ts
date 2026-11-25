@@ -3,6 +3,7 @@ import { checkEmailStyle } from "../domain/checkEmailStyle.js";
 import { mentionsTimeZone } from "../domain/mentionsTimeZone.js";
 import type { Post } from "../domain/Post.js";
 import { parseProfile, type Profile } from "../domain/Profile.js";
+import { repeatSkip } from "../domain/repeatOutreach.js";
 import type { ContactRepository, StoredContact } from "./ContactRepository.js";
 import type { EmailWriter } from "./EmailWriter.js";
 import type { Logger } from "./Logger.js";
@@ -13,6 +14,8 @@ export interface PrepareDraftsSummary {
   drafted: number;
   withWarnings: number;
   withoutPost: number;
+  /** Skipped because the mailbox or the company was already written to (spec 015). */
+  skippedRepeat: number;
   inputTokens: number;
   outputTokens: number;
 }
@@ -31,14 +34,29 @@ export class PrepareDrafts {
     private readonly now: () => Date = () => new Date(),
     /** The resume PDF, base64-encoded; the AI takes its facts about the user from it. */
     private readonly resumePdf?: string,
+    /** Days a company is left alone after an e-mail; 0 turns the company checks off (spec 015). */
+    private readonly sameCompanyDays = 30,
   ) {}
 
   async execute(): Promise<PrepareDraftsSummary> {
     const profile = parseProfile(await this.profiles.load());
     const postsById = new Map((await this.posts.findAllWithIds()).map((stored) => [stored.id, stored.post]));
-    const summary: PrepareDraftsSummary = { drafted: 0, withWarnings: 0, withoutPost: 0, inputTokens: 0, outputTokens: 0 };
+    const summary: PrepareDraftsSummary = { drafted: 0, withWarnings: 0, withoutPost: 0, skippedRepeat: 0, inputTokens: 0, outputTokens: 0 };
+    const history = await this.contacts.findOutreachHistory();
 
     for (const stored of await this.contacts.findAll("new")) {
+      // Before the post is read, so a skipped contact costs no tokens (spec 015).
+      const skip = repeatSkip({ id: stored.id, email: stored.contact.email }, history, this.now(), this.sameCompanyDays);
+      if (skip) {
+        summary.skippedRepeat++;
+        this.logger.info(`Skipped: ${skip.reason}`, {
+          contactId: stored.id,
+          otherContactId: skip.otherContactId,
+          date: skip.at?.toISOString().slice(0, 10),
+        });
+        continue;
+      }
+
       // A post the rule no longer accepts (a stricter rule, or a candidate's own post) must not get an e-mail.
       const post = stored.posts.map((ref) => postsById.get(ref.id)).find((found) => found?.jobOffer.isJobOffer);
       if (!post) {
@@ -48,6 +66,9 @@ export class PrepareDrafts {
       }
       try {
         await this.draft(stored, post, profile, summary);
+        // It now waits for review, so a later contact at the same company or mailbox in this run is skipped.
+        const entry = history.find((fact) => fact.id === stored.id);
+        if (entry) Object.assign(entry, { status: "drafted", hasOutbox: true });
       } catch (error) {
         // Say which contact failed, so a post the AI always refuses can be moved past instead of blocking every rerun.
         this.logger.warn("Drafting stopped", { ...summary });

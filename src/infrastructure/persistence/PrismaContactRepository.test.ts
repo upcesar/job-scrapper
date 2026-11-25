@@ -160,6 +160,28 @@ test("findByPostId lists the contacts found in a post, ordered by id", async () 
   assert.deepEqual(await contacts.findByPostId(99), []);
 });
 
+test("findOutreachHistory gives each contact its status, live outbox flag and last e-mailed time", async () => {
+  const { contacts } = await setup(3);
+  await contacts.link(Contact.create({ email: "sent@acme.io" }), 1, at);
+  await contacts.link(Contact.create({ email: "hand@acme.io" }), 2, at);
+  await contacts.link(Contact.create({ email: "fresh@acme.io" }), 3, at);
+  const id = await contacts.createDraft(1, { to: "sent@acme.io", subject: "S", body: "B" }, { language: "en", warnings: [] }, at);
+  await contacts.approveDraft(id, { to: "sent@acme.io", subject: "S", body: "B" }, at);
+  const claimed = await contacts.claimNext(at2, "<m1@test>");
+  await contacts.markSent(claimed!.id, at2);
+  await contacts.changeStatus(2, "new", "emailed", "by hand", at);
+
+  const history = await contacts.findOutreachHistory();
+  const byEmail = Object.fromEntries(history.map((fact) => [fact.email, fact]));
+
+  assert.equal(byEmail["sent@acme.io"]?.status, "emailed");
+  assert.equal(byEmail["sent@acme.io"]?.hasOutbox, true);
+  assert.deepEqual(byEmail["sent@acme.io"]?.emailedAt, at2);
+  assert.equal(byEmail["hand@acme.io"]?.hasOutbox, false);
+  assert.deepEqual(byEmail["hand@acme.io"]?.emailedAt, at);
+  assert.deepEqual(byEmail["fresh@acme.io"], { id: 3, email: "fresh@acme.io", status: "new", emailedAt: null, hasOutbox: false });
+});
+
 // Spec 009: outbox drafts.
 const draft = { to: "jobs@acme.io", subject: "Hello", body: "Hi Jane" };
 const meta = { language: "pt" as const, warnings: ["Remove emojis."] };

@@ -49,6 +49,7 @@ function fakeContacts() {
     findById: notUsed,
     findByEmail: notUsed,
     findByPostId: notUsed,
+    findOutreachHistory: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     createDraft: notUsed,

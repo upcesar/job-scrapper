@@ -15,7 +15,7 @@ import { formatContactPosts } from "./domain/formatContactPosts.js";
 import { formatPostDetail } from "./domain/formatPostDetail.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
-import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
+import { checkResume, loadEnv, readLlmConfig, readSameCompanyDays, readSendConfig } from "./infrastructure/config/env.js";
 import { createSmtpMailSender } from "./infrastructure/email/SmtpMailSender.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
@@ -155,6 +155,7 @@ try {
       const resumePath = process.env.RESUME_PATH?.trim();
       if (!resumePath) throw new Error('Missing RESUME_PATH in .env. See "Settings (.env)" in the README.');
       const resumePdf = readFileSync(checkResume(resumePath).path).toString("base64");
+      const sameCompanyDays = readSameCompanyDays();
       await new SyncContacts(repository, contacts, newLogger("contacts")).execute();
       await new PrepareDrafts(
         contacts,
@@ -164,6 +165,7 @@ try {
         newLogger("drafts"),
         undefined,
         resumePdf,
+        sameCompanyDays,
       ).execute();
       break;
     }

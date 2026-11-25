@@ -97,6 +97,7 @@ Drafting needs an AI API key, and sending needs the mailbox password. Both live 
    | `MAIL_FROM_NAME` | The name shown next to the address | `--send`, `--test-email` |
    | `RESUME_PATH` | Your resume PDF (at most 5 MB), e.g. `artifacts/resume.pdf`. The AI takes every fact about you from it, and it is attached to every e-mail | `--prepare`, `--send`, `--test-email` |
    | `SEND_DAILY_CAP`, `SEND_HOURLY_CAP` | Optional: e-mails per rolling 24 h and per rolling hour, default `15` and `10` (start low while the mailbox warms up) | `--send` |
+   | `SAME_COMPANY_DAYS` | Optional: days a company is left alone after an e-mail, default `30`; `0` turns the company check off. The same mailbox is never written to twice | `--prepare` |
    | `SEND_DELAY_MIN_S`, `SEND_DELAY_MAX_S` | Optional: seconds between two e-mails, picked at random in this range, default `30` and `90` | `--send` |
    | `DB_PATH` | Optional: another database file, e.g. a copy for testing | all commands |
 

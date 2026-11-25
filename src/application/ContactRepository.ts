@@ -1,4 +1,5 @@
 import type { Contact, ContactStatus } from "../domain/Contact.js";
+import type { OutreachFact } from "../domain/repeatOutreach.js";
 import type { Language } from "../domain/detectLanguage.js";
 
 export type LinkResult = "created" | "linked" | "known";
@@ -53,6 +54,8 @@ export interface ContactRepository {
   findById(id: number): Promise<StoredContact | null>;
   /** Exact match on the stored (trimmed, lower-case) address; the caller normalises. */
   findByEmail(email: string): Promise<StoredContact | null>;
+  /** One fact per contact: its status, whether it has a live outbox row, and when it was last e-mailed (spec 015). */
+  findOutreachHistory(): Promise<OutreachFact[]>;
   /** The contacts found in this post, ordered by id (spec 014). */
   findByPostId(postId: number): Promise<StoredContact[]>;
   /** Oldest first. */

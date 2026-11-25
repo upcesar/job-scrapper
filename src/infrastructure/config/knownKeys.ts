@@ -13,6 +13,7 @@ export const KNOWN_ENV_KEYS: readonly string[] = [
   "SEND_HOURLY_CAP",
   "SEND_DELAY_MIN_S",
   "SEND_DELAY_MAX_S",
+  "SAME_COMPANY_DAYS",
   "DB_PATH",
   "LOG_LEVEL",
   "EDITOR",

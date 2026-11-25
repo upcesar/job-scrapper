@@ -12,6 +12,7 @@ import type {
   OutboxStatus,
   StoredContact,
 } from "../../application/ContactRepository.js";
+import type { OutreachFact } from "../../domain/repeatOutreach.js";
 import { Contact, type ContactStatus } from "../../domain/Contact.js";
 import type { Language } from "../../domain/detectLanguage.js";
 import type { Contact as ContactRecord, Outbox as OutboxRecord } from "../../generated/prisma/client.js";
@@ -129,6 +130,35 @@ export class PrismaContactRepository implements ContactRepository {
   async findByEmail(email: string): Promise<StoredContact | null> {
     const row = await this.prisma.contact.findUnique({ where: { email } });
     return row ? this.toStored(row) : null;
+  }
+
+  async findOutreachHistory(): Promise<OutreachFact[]> {
+    const [contacts, outbox, events] = await Promise.all([
+      this.prisma.contact.findMany({ select: { id: true, email: true, status: true }, orderBy: { id: "asc" } }),
+      this.prisma.outbox.findMany({ select: { contactId: true, status: true, sentAt: true } }),
+      this.prisma.contactEvent.findMany({ where: { toStatus: "emailed" }, select: { contactId: true, at: true } }),
+    ]);
+
+    const emailedAt = new Map<number, number>();
+    const note = (contactId: number, iso: string | null) => {
+      const time = iso ? Date.parse(iso) : Number.NaN;
+      if (!Number.isNaN(time) && time > (emailedAt.get(contactId) ?? Number.NEGATIVE_INFINITY)) emailedAt.set(contactId, time);
+    };
+    const live = new Set<number>();
+    for (const row of outbox) {
+      if (row.status !== "cancelled") live.add(row.contactId);
+      if (row.status === "sent") note(row.contactId, row.sentAt);
+    }
+    // A contact marked emailed by hand has no outbox row; the time of that change counts.
+    for (const event of events) note(event.contactId, event.at);
+
+    return contacts.map((row) => ({
+      id: row.id,
+      email: row.email,
+      status: row.status as ContactStatus,
+      emailedAt: emailedAt.has(row.id) ? new Date(emailedAt.get(row.id)!) : null,
+      hasOutbox: live.has(row.id),
+    }));
   }
 
   async findByPostId(postId: number): Promise<StoredContact[]> {
