@@ -106,3 +106,11 @@ test("--mark reuses the contact reference with its own usage line", () => {
   assert.deepEqual(parseContactRef("Anna@Acme.io", "Usage: mark"), { email: "anna@acme.io" });
   assert.throws(() => parseContactRef("anna", "Usage: mark"), { message: "Usage: mark" });
 });
+
+test("--posts is a modifier of --contact and an error anywhere else", () => {
+  assert.equal(pickCommand(["--contact", "5", "--posts"]), "--contact");
+  assert.equal(pickCommand(["--posts", "--contact", "a@b.io"]), "--contact");
+  for (const args of [["--posts"], ["--sync-contacts", "--posts"], ["--contacts", "--posts"]]) {
+    assert.throws(() => pickCommand(args), { message: "Usage: pnpm start --contact <id|email> --posts" });
+  }
+});

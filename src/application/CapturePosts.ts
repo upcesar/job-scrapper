@@ -1,4 +1,5 @@
 import type { Post } from "../domain/Post.js";
+import { previewWords } from "../domain/previewWords.js";
 import { SearchQuery } from "../domain/SearchQuery.js";
 import type { Logger } from "./Logger.js";
 import type { PostRepository } from "./PostRepository.js";
@@ -16,11 +17,10 @@ const PREVIEW_WORDS = 4;
 
 /** What one log line says about a post: who wrote it, when, and its first words, so it can be told apart without the full text. */
 function describe(post: Post): { author: string | null; postedAt: string; preview: string } {
-  const words = post.body.split(/\s+/).filter(Boolean);
   return {
     author: post.authorName,
     postedAt: post.postedAt?.toISOString().slice(0, 10) ?? "unknown",
-    preview: `${words.slice(0, PREVIEW_WORDS).join(" ")}...`,
+    preview: previewWords(post.body, PREVIEW_WORDS, true),
   };
 }
 

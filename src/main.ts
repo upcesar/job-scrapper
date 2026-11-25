@@ -10,6 +10,7 @@ import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
 import { argAfter, HELP_TEXT, parseContactRef, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
+import { formatContactPosts } from "./domain/formatContactPosts.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
@@ -100,8 +101,19 @@ try {
     case "--contact": {
       const ref = parseContactRef(argAfter(args, "--contact"));
       const stored = "id" in ref ? await contacts.findById(ref.id) : await contacts.findByEmail(ref.email);
-      if (!stored) throw new Error("id" in ref ? `No contact with id ${ref.id}.` : `No contact with e-mail ${ref.email}.`);
-      printContact(stored, await contacts.history(stored.id));
+      const showPosts = args.includes("--posts");
+      if (!stored) {
+        throw new Error(
+          showPosts ? "Contact not found." : "id" in ref ? `No contact with id ${ref.id}.` : `No contact with e-mail ${ref.email}.`,
+        );
+      }
+      if (showPosts) {
+        const byId = new Map((await repository.findAllWithIds()).map((row) => [row.id, row.post]));
+        const posts = stored.posts.flatMap((link) => byId.get(link.id) ?? []);
+        console.log(formatContactPosts({ id: stored.id, name: stored.contact.name, email: stored.contact.email, posts }));
+      } else {
+        printContact(stored, await contacts.history(stored.id));
+      }
       break;
     }
     case "--mark": {

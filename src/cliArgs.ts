@@ -21,7 +21,7 @@ export const COMMAND_FLAGS = [
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
 
 /** Flags that change how a run behaves without picking what it does. */
-const MODIFIER_FLAGS: readonly string[] = ["--headed"];
+const MODIFIER_FLAGS: readonly string[] = ["--headed", "--posts"];
 
 const isCommand = (arg: string): arg is CommandFlag => (COMMAND_FLAGS as readonly string[]).includes(arg);
 
@@ -39,6 +39,7 @@ export function pickCommand(args: readonly string[]): CommandFlag | null {
       `Use one command per run, got: ${commands.join(", ")}. Run them one after another, or use pnpm outreach.`,
     );
   }
+  if (args.includes("--posts") && commands[0] !== "--contact") throw new Error(CONTACT_POSTS_USAGE);
   return commands[0] ?? null;
 }
 
@@ -63,6 +64,7 @@ export function wantsHelp(args: readonly string[]): boolean {
 }
 
 export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
+export const CONTACT_POSTS_USAGE = "Usage: pnpm start --contact <id|email> --posts";
 
 /** What `--contact` or `--mark` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
 export function parseContactRef(value: string | undefined, usage: string = CONTACT_USAGE): { id: number } | { email: string } {
@@ -90,6 +92,7 @@ Contacts
   pnpm start --sync-contacts               one contact per e-mail address in the saved offers
   pnpm start --contacts [status]           list contacts, optionally only one status
   pnpm start --contact <id|email>          one contact, by id or e-mail address: its posts and status history
+  pnpm start --contact <id|email> --posts  that contact's posts as a table: date and first words
   pnpm start --mark <id|email> <status> ["note"]  change a contact's status
 
 Drafts (need .env)
