@@ -66,6 +66,7 @@ function fakeContacts(stored: StoredContact[]) {
     link: notUsed,
     findById: notUsed,
     findByEmail: notUsed,
+    findByPostId: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     findDrafts: notUsed,
@@ -88,6 +89,7 @@ function fakeContacts(stored: StoredContact[]) {
 function fakePosts(stored: StoredPost[]): PostRepository {
   return {
     findAllWithIds: async () => stored,
+    findById: notUsed,
     save: notUsed,
     search: notUsed,
     findAll: notUsed,

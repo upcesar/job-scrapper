@@ -3,14 +3,16 @@ import { readFileSync } from "node:fs";
 import { ApproveAllDrafts } from "./application/ApproveAllDrafts.js";
 import { CapturePosts } from "./application/CapturePosts.js";
 import type { OutboxRow, StoredContact } from "./application/ContactRepository.js";
+import { GetPostDetail } from "./application/GetPostDetail.js";
 import { MarkContact, parseContactStatus } from "./application/MarkContact.js";
 import { PrepareDrafts } from "./application/PrepareDrafts.js";
 import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
-import { argAfter, HELP_TEXT, parseContactRef, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
+import { argAfter, HELP_TEXT, parseContactRef, pickCommand, POST_USAGE, wantsHelp, withoutSeparator } from "./cliArgs.js";
 import { formatContactPosts } from "./domain/formatContactPosts.js";
+import { formatPostDetail } from "./domain/formatPostDetail.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
@@ -109,11 +111,21 @@ try {
       }
       if (showPosts) {
         const byId = new Map((await repository.findAllWithIds()).map((row) => [row.id, row.post]));
-        const posts = stored.posts.flatMap((link) => byId.get(link.id) ?? []);
+        const posts = stored.posts.flatMap((link) => {
+          const post = byId.get(link.id);
+          return post ? [{ id: link.id, postedAt: post.postedAt, body: post.body }] : [];
+        });
         console.log(formatContactPosts({ id: stored.id, name: stored.contact.name, email: stored.contact.email, posts }));
       } else {
         printContact(stored, await contacts.history(stored.id));
       }
+      break;
+    }
+    case "--post": {
+      const id = parseId(argAfter(args, "--post"), POST_USAGE);
+      const detail = await new GetPostDetail(repository, contacts).execute(id);
+      if (!detail) throw new Error("Post not found.");
+      console.log(formatPostDetail(detail));
       break;
     }
     case "--mark": {

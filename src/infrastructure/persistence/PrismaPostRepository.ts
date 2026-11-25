@@ -81,6 +81,11 @@ export class PrismaPostRepository implements PostRepository {
     return rows.map((row) => ({ id: row.id, post: toPost(row) }));
   }
 
+  async findById(id: number): Promise<StoredPost | null> {
+    const row = await this.prisma.post.findUnique({ where: { id } });
+    return row ? { id: row.id, post: toPost(row) } : null;
+  }
+
   async findAll(): Promise<Post[]> {
     const rows = await this.prisma.post.findMany({ orderBy: { id: "desc" } });
     return rows.map(toPost);

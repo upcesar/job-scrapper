@@ -53,6 +53,8 @@ export interface ContactRepository {
   findById(id: number): Promise<StoredContact | null>;
   /** Exact match on the stored (trimmed, lower-case) address; the caller normalises. */
   findByEmail(email: string): Promise<StoredContact | null>;
+  /** The contacts found in this post, ordered by id (spec 014). */
+  findByPostId(postId: number): Promise<StoredContact[]>;
   /** Oldest first. */
   history(id: number): Promise<ContactEvent[]>;
   /** Throws `Contact ${id} is not ${from}.` and writes nothing when the stored status differs. */

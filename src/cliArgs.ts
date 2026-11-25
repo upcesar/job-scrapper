@@ -7,6 +7,7 @@ export const COMMAND_FLAGS = [
   "--sync-contacts",
   "--contacts",
   "--contact",
+  "--post",
   "--mark",
   "--prepare",
   "--review",
@@ -64,6 +65,7 @@ export function wantsHelp(args: readonly string[]): boolean {
 }
 
 export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
+export const POST_USAGE = "Usage: pnpm start --post <id>";
 export const CONTACT_POSTS_USAGE = "Usage: pnpm start --contact <id|email> --posts";
 
 /** What `--contact` or `--mark` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
@@ -92,7 +94,8 @@ Contacts
   pnpm start --sync-contacts               one contact per e-mail address in the saved offers
   pnpm start --contacts [status]           list contacts, optionally only one status
   pnpm start --contact <id|email>          one contact, by id or e-mail address: its posts and status history
-  pnpm start --contact <id|email> --posts  that contact's posts as a table: date and first words
+  pnpm start --contact <id|email> --posts  that contact's posts as a table: id, date and first words
+  pnpm start --post <id>                   one post in detail: author, date, contacts and the full text
   pnpm start --mark <id|email> <status> ["note"]  change a contact's status
 
 Drafts (need .env)

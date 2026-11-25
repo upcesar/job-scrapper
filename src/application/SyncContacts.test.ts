@@ -21,6 +21,7 @@ const notUsed = async (): Promise<never> => {
 function fakePosts(stored: StoredPost[]): PostRepository {
   return {
     findAllWithIds: async () => stored,
+    findById: notUsed,
     save: notUsed,
     search: notUsed,
     findAll: notUsed,
@@ -47,6 +48,7 @@ function fakeContacts() {
     findAll: notUsed,
     findById: notUsed,
     findByEmail: notUsed,
+    findByPostId: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     createDraft: notUsed,

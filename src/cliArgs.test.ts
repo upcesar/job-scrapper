@@ -114,3 +114,9 @@ test("--posts is a modifier of --contact and an error anywhere else", () => {
     assert.throws(() => pickCommand(args), { message: "Usage: pnpm start --contact <id|email> --posts" });
   }
 });
+
+test("--post is its own command, distinct from the --posts modifier", () => {
+  assert.equal(pickCommand(["--post", "178"]), "--post");
+  assert.throws(() => pickCommand(["--post", "5", "--contact", "3"]), { message: /one command per run/i });
+  assert.throws(() => pickCommand(["--post", "5", "--posts"]), { message: "Usage: pnpm start --contact <id|email> --posts" });
+});

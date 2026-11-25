@@ -131,6 +131,15 @@ export class PrismaContactRepository implements ContactRepository {
     return row ? this.toStored(row) : null;
   }
 
+  async findByPostId(postId: number): Promise<StoredContact[]> {
+    const links = await this.prisma.contactPost.findMany({ where: { postId }, select: { contactId: true } });
+    const rows = await this.prisma.contact.findMany({
+      where: { id: { in: links.map((link) => link.contactId) } },
+      orderBy: { id: "asc" },
+    });
+    return Promise.all(rows.map((row) => this.toStored(row)));
+  }
+
   async history(id: number): Promise<ContactEvent[]> {
     const rows = await this.prisma.contactEvent.findMany({ where: { contactId: id }, orderBy: { id: "asc" } });
     return rows.map((row) => ({

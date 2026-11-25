@@ -19,7 +19,8 @@ pnpm start --reclassify           # re-apply the job-offer rule to the stored fl
 pnpm start --sync-contacts        # one contact per e-mail address in the saved offers
 pnpm start --contacts [status]    # list contacts, optionally only one status
 pnpm start --contact <id|email>   # one contact, by id or e-mail: its posts and status history
-pnpm start --contact <id|email> --posts   # that contact's posts as a table (date, first words)
+pnpm start --contact <id|email> --posts   # that contact's posts as a table (post id, date, first words)
+pnpm start --post <id>            # one post in detail: author, date, contacts and the full text
 pnpm start --mark <id|email> <status> ["note"]  # change a contact's status
 pnpm start --test-llm             # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
 pnpm start --prepare              # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
@@ -64,7 +65,7 @@ After changing the dictionary in `src/domain/jobOfferRules.ts`:
 E-mail outreach is being built in phases ([design](specs/008-email-outreach/design.md)). The first phase ([spec 008](specs/008-email-outreach/spec.md)) turns the saved offers into **contacts**: one per e-mail address found in the post text, named after the post's author. A later post with a known address is linked to the existing contact, never turned into a second one.
 
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
-- `--contacts [status]` lists them; `--contact <id|email>` shows one, found by id or by e-mail address (any letter case), with its posts and every status change. Add `--posts` to print instead the contact line and a table with each post's date and first five words (`No post found` when it has none, and `Contact not found.` when the id or address matches nobody).
+- `--contacts [status]` lists them; `--contact <id|email>` shows one, found by id or by e-mail address (any letter case), with its posts and every status change. Add `--posts` to print instead the contact line and a table with each post's id, date and first five words (`No post found` when it has none, and `Contact not found.` when the id or address matches nobody).
 - `--mark <id|email> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"` or `--mark anna@acme.io replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
 - `pnpm outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
 

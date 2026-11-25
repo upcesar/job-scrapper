@@ -50,6 +50,9 @@ function fakeRepository(): PostRepository & { saved: Post[] } {
     async findAllWithIds() {
       return [];
     },
+    async findById() {
+      return null;
+    },
     async findAll() {
       return saved;
     },

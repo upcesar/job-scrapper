@@ -53,7 +53,7 @@ function fakeContacts(rows: Partial<Row>[], sentAgo: number[] = []) {
   });
 
   const contacts: ContactRepository = {
-    link: notUsed, findAll: notUsed, findById: notUsed, findByEmail: notUsed, history: notUsed, changeStatus: notUsed,
+    link: notUsed, findAll: notUsed, findById: notUsed, findByEmail: notUsed, findByPostId: notUsed, history: notUsed, changeStatus: notUsed,
     createDraft: notUsed, findDrafts: notUsed, approveDraft: notUsed, dismissDraft: notUsed,
     listOutbox: notUsed, resolveOutbox: notUsed,
     async findStuck() {

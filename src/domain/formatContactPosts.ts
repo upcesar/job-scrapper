@@ -4,14 +4,14 @@ export interface ContactPostsInput {
   id: number;
   name: string | null;
   email: string;
-  posts: { postedAt: Date | null; body: string }[];
+  posts: { id: number; postedAt: Date | null; body: string }[];
 }
 
 const DESCRIPTION_WORDS = 5;
 
 /**
  * The `--contact <id|email> --posts` output (spec 013): the contact line, then the post count and a table of
- * date and first words, or "No post found" when the contact has none.
+ * id, date and first words, or "No post found" when the contact has none.
  */
 export function formatContactPosts(contact: ContactPostsInput): string {
   const lines = [`contact: ${contact.id} - ${contact.name ?? "-"} - ${contact.email}`, ""];
@@ -20,8 +20,8 @@ export function formatContactPosts(contact: ContactPostsInput): string {
   lines.push(`${contact.posts.length} ${contact.posts.length === 1 ? "Post" : "Posts"}:`);
   const rows = [...contact.posts]
     .sort((a, b) => (b.postedAt?.getTime() ?? -Infinity) - (a.postedAt?.getTime() ?? -Infinity))
-    .map((post) => [post.postedAt?.toISOString().slice(0, 10) ?? "unknown", previewWords(post.body, DESCRIPTION_WORDS)]);
-  const header = ["post date", "post description"];
+    .map((post) => [String(post.id), post.postedAt?.toISOString().slice(0, 10) ?? "unknown", previewWords(post.body, DESCRIPTION_WORDS)]);
+  const header = ["post id", "post date", "post description"];
   const widths = header.map((cell, i) => Math.max(cell.length, ...rows.map((row) => row[i]!.length)));
   const line = (cells: string[]) => `| ${cells.map((cell, i) => cell.padEnd(widths[i]!)).join(" | ")} |`;
 

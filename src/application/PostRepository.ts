@@ -16,6 +16,8 @@ export interface StoredPost {
 export interface PostRepository {
   /** Every stored post with its database id, oldest first (spec 008). */
   findAllWithIds(): Promise<StoredPost[]>;
+  /** One stored post by its database id (spec 014), or null. */
+  findById(id: number): Promise<StoredPost | null>;
   save(post: Post): Promise<SaveResult>;
   search(keywords: string): Promise<Post[]>;
   /** Every stored post, newest first. */

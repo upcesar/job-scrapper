@@ -5,7 +5,7 @@
 - **Builds on:** [../012-contact-by-email/spec.md](../012-contact-by-email/spec.md), which lets `--contact` find a contact by id or e-mail address.
 
 ## Summary
-`pnpm start --contact <id|email> --posts` prints the contact on one line, how many posts it was found in, and a table with one row per post: the post's date and the first five words of its text.
+`pnpm start --contact <id|email> --posts` prints the contact on one line, how many posts it was found in, and a table with one row per post: the post's id, its date and the first five words of its text.
 
 ## Motivation
 - `--contact` shows the posts only as links (or `post #178` when there is no link). To remember what a recruiter actually asked for, the user has to open each link in LinkedIn.
@@ -27,15 +27,16 @@
 contact: 109 - Sujit Sharma - sujit@acme.io
 
 2 Posts:
-| post date  | post description                  |
-|------------|-----------------------------------|
-| 2026-11-20 | We are hiring a senior...         |
-| 2026-11-12 | Hiring: .NET developer for our... |
+| post id | post date  | post description                  |
+|---------|------------|-----------------------------------|
+| 178     | 2026-11-20 | We are hiring a senior...         |
+| 151     | 2026-11-12 | Hiring: .NET developer for our... |
 ```
 
 - **Contact line:** `contact: {id} - {name} - {email}`. The id is the one `--contact` and `--mark` take. A contact with no name shows `-` as its name.
 - **Blank line**, then the count line: `{n} Post:` when n is 1, `{n} Posts:` otherwise.
-- **Table:** a header row (`post date`, `post description`), a separator row of dashes, then one row per post. Each column is as wide as its longest cell, so the bars line up.
+- **Table:** a header row (`post id`, `post date`, `post description`), a separator row of dashes, then one row per post. Each column is as wide as its longest cell, so the bars line up.
+- **post id:** the post's id in the database, the same one `--post <id>` takes (spec 014). It is the leftmost column.
 - **post date:** the day the post was published in UTC, `YYYY-MM-DD`, or `unknown`.
 - **post description:** the first five words of the post, whitespace collapsed to single spaces. `...` is added only when the post has more than five words.
 - **No post:** when the contact has no stored post, the count line and table are replaced by the single line `No post found`.
@@ -52,6 +53,7 @@ contact: 109 - Sujit Sharma - sujit@acme.io
 - **FR-6a:** With `--posts`, a contact that does not exist in the database is an error: `Contact not found.`, exit code 1, nothing printed before it. Without `--posts`, `--contact` keeps the messages of spec 012.
 - **FR-7:** The command only reads. It needs no `.env` setting.
 - **FR-8:** `--help` and the README list the new form.
+- **FR-9:** The table's leftmost column is `post id`, the stored post's id, so the user can pass it to `--post` (spec 014). Column widths, the separator row and the ordering follow the same rules as for the other columns.
 
 ## Acceptance criteria
 - [x] `--contact <id> --posts` prints the contact line, a blank line, the count line, the header, the separator and one row per linked post, in that layout.
@@ -65,6 +67,7 @@ contact: 109 - Sujit Sharma - sujit@acme.io
 - [x] Rows are ordered newest first, undated last.
 - [x] `--contact <id>` without `--posts` prints exactly the same text as before.
 - [x] `--posts` alone, or with another command, fails with exit code 1 and the usage line.
+- [x] The table's leftmost column is `post id` and shows the same id `--post <id>` takes; the other columns and the ordering are unchanged.
 - [x] `pnpm test` and `pnpm typecheck` pass.
 
 ## Out of scope

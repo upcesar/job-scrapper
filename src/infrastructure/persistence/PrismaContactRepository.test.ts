@@ -139,6 +139,27 @@ test("findAllWithIds lists posts oldest first", async () => {
   assert.deepEqual(stored.map((s) => s.post.externalId), ["urn:1", "urn:2"]);
 });
 
+test("PostRepository.findById returns the post with its id, or null", async () => {
+  const { postRepo } = await setup();
+
+  const stored = await postRepo.findById(2);
+
+  assert.equal(stored?.id, 2);
+  assert.equal(stored?.post.externalId, "urn:2");
+  assert.equal(await postRepo.findById(99), null);
+});
+
+test("findByPostId lists the contacts found in a post, ordered by id", async () => {
+  const { contacts } = await setup();
+  await contacts.link(Contact.create({ email: "b@acme.io", name: "Bea" }), 1, at);
+  await contacts.link(Contact.create({ email: "a@acme.io" }), 1, at);
+  await contacts.link(Contact.create({ email: "c@acme.io" }), 2, at);
+
+  assert.deepEqual((await contacts.findByPostId(1)).map((found) => found.contact.email), ["b@acme.io", "a@acme.io"]);
+  assert.deepEqual((await contacts.findByPostId(2)).map((found) => found.contact.email), ["c@acme.io"]);
+  assert.deepEqual(await contacts.findByPostId(99), []);
+});
+
 // Spec 009: outbox drafts.
 const draft = { to: "jobs@acme.io", subject: "Hello", body: "Hi Jane" };
 const meta = { language: "pt" as const, warnings: ["Remove emojis."] };
