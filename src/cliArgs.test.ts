@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argAfter, COMMAND_FLAGS, HELP_TEXT, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
+import { argAfter, COMMAND_FLAGS, CONTACT_USAGE, HELP_TEXT, parseContactRef, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
 
 test("no command means capture", () => {
   assert.equal(pickCommand([]), null);
@@ -85,3 +85,19 @@ test("a bare -- (npm's separator, passed through by pnpm) is ignored", () => {
   assert.equal(pickCommand(withoutSeparator(["--", "--send"])), "--send");
   assert.deepEqual(withoutSeparator(["react remote"]), ["react remote"]);
 });
+
+test("--contact reads a whole number as an id", () => {
+  assert.deepEqual(parseContactRef("42"), { id: 42 });
+  assert.deepEqual(parseContactRef(" 7 "), { id: 7 });
+});
+
+test("--contact reads text with an @ as an address, trimmed and lower-case", () => {
+  assert.deepEqual(parseContactRef("anna@acme.io"), { email: "anna@acme.io" });
+  assert.deepEqual(parseContactRef("  Anna@Acme.IO "), { email: "anna@acme.io" });
+});
+
+for (const bad of [undefined, "", "anna", "0", "-3", "1.5", "anna @acme.io"]) {
+  test(`--contact refuses ${JSON.stringify(bad)} with the usage line`, () => {
+    assert.throws(() => parseContactRef(bad), { message: CONTACT_USAGE });
+  });
+}

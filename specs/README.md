@@ -40,3 +40,4 @@ specs/
 | 009 | [Email outreach: AI-written drafts](009-ai-drafts/spec.md) | Implemented |
 | 010 | [Email outreach: sending](010-sending/spec.md) | Implemented |
 | 011 | [Resume-grounded drafts](011-resume-grounded-drafts/spec.md) | Implemented |
+| 012 | [Find a contact by e-mail address](012-contact-by-email/spec.md) | Implemented |

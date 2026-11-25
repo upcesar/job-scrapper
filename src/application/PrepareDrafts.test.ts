@@ -65,6 +65,7 @@ function fakeContacts(stored: StoredContact[]) {
     },
     link: notUsed,
     findById: notUsed,
+    findByEmail: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     findDrafts: notUsed,
@@ -162,6 +163,21 @@ test("allows the location only when the post mentions time zones", async () => {
 
   assert.ok(writer.prompts[0]?.user.includes("based in Lisbon"));
   assert.ok(!writer.prompts[1]?.user.includes("Lisbon"));
+});
+
+test("logs each draft before the AI call and after it, and says when it was rewritten", async () => {
+  const { prepare, log } = run({ contacts: [contact(1, "a@acme.io", [1])], posts: [englishPost(1)], replies: [dashed, good] });
+
+  await prepare.execute();
+
+  const info = log.entries.filter((e) => e.level === "info");
+  assert.deepEqual(
+    info.map((e) => e.message),
+    ["Drafting e-mail", "Draft broke style rules, asking for a rewrite", "Draft written", "Drafts prepared"],
+  );
+  assert.equal(info[0]?.fields?.contactId, 1);
+  assert.equal(info[2]?.fields?.subject, good.subject);
+  assert.equal(info[2]?.fields?.retried, true);
 });
 
 test("retries once with the problems", async () => {

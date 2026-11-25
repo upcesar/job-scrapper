@@ -67,10 +67,20 @@ export class PrepareDrafts {
     const prompt = buildEmailPrompt({ postBody: post.body, authorName: post.authorName, language, profile, mayMentionLocation, resumePdf: this.resumePdf });
     const context = { mayMentionLocation, city: profile.city, country: profile.country };
 
+    this.logger.info("Drafting e-mail", {
+      contactId: stored.id,
+      author: post.authorName,
+      postExternalId: post.externalId,
+      language,
+      mayMentionLocation,
+    });
     let email = await this.writer.write(prompt);
     let tokens = { input: email.inputTokens, output: email.outputTokens };
     let problems = checkEmailStyle(email, context);
+    let retried = false;
     if (problems.length > 0) {
+      this.logger.info("Draft broke style rules, asking for a rewrite", { contactId: stored.id, problems: problems.join("; ") });
+      retried = true;
       email = await this.writer.write(withRetryProblems(prompt, problems));
       tokens = { input: tokens.input + email.inputTokens, output: tokens.output + email.outputTokens };
       problems = checkEmailStyle(email, context);
@@ -87,9 +97,11 @@ export class PrepareDrafts {
     if (problems.length > 0) summary.withWarnings++;
     summary.inputTokens += tokens.input;
     summary.outputTokens += tokens.output;
-    this.logger.debug("Draft written", {
+    this.logger.info("Draft written", {
       contactId: stored.id,
+      subject: email.subject,
       language,
+      retried,
       inputTokens: tokens.input,
       outputTokens: tokens.output,
       warnings: problems.length,

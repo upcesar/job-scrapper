@@ -9,7 +9,7 @@ import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
-import { argAfter, HELP_TEXT, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
+import { argAfter, HELP_TEXT, parseContactRef, pickCommand, wantsHelp, withoutSeparator } from "./cliArgs.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSendConfig } from "./infrastructure/config/env.js";
@@ -98,10 +98,10 @@ try {
       break;
     }
     case "--contact": {
-      const id = parseId(argAfter(args, "--contact"), "Usage: pnpm start --contact <id>");
-      const stored = await contacts.findById(id);
-      if (!stored) throw new Error(`No contact with id ${id}.`);
-      printContact(stored, await contacts.history(id));
+      const ref = parseContactRef(argAfter(args, "--contact"));
+      const stored = "id" in ref ? await contacts.findById(ref.id) : await contacts.findByEmail(ref.email);
+      if (!stored) throw new Error("id" in ref ? `No contact with id ${ref.id}.` : `No contact with e-mail ${ref.email}.`);
+      printContact(stored, await contacts.history(stored.id));
       break;
     }
     case "--mark": {

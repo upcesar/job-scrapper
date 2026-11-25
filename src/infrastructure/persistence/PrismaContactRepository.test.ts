@@ -41,6 +41,17 @@ test("link creates a contact, links the post and records the creation", async ()
   assert.deepEqual(await contacts.history(1), [{ from: null, to: "new", note: "from post #1", at }]);
 });
 
+test("findByEmail finds a contact by its stored address and returns null for an unknown one", async () => {
+  const { contacts } = await setup();
+  await contacts.link(jane(), 1, at);
+
+  const found = await contacts.findByEmail(jane().email);
+
+  assert.equal(found?.id, 1);
+  assert.equal(found?.contact.email, jane().email);
+  assert.equal(await contacts.findByEmail("nobody@example.com"), null);
+});
+
 test("the same address from another post is linked to the same contact", async () => {
   const { contacts } = await setup();
   await contacts.link(jane(), 1, at);

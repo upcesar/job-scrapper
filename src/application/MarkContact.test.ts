@@ -22,6 +22,7 @@ function fakeContacts() {
   };
   const repo: ContactRepository = {
     findById: async (id) => (id === 7 ? stored : null),
+    findByEmail: async () => null,
     async changeStatus(id, from, to, note, at) {
       changes.push([id, from, to, note, at]);
     },

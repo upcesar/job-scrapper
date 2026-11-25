@@ -62,6 +62,16 @@ export function wantsHelp(args: readonly string[]): boolean {
   return args.some((arg) => HELP_ARGS.includes(arg));
 }
 
+export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
+
+/** What `--contact` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
+export function parseContactRef(value: string | undefined): { id: number } | { email: string } {
+  const text = value?.trim() ?? "";
+  if (/^\d+$/.test(text) && Number(text) > 0) return { id: Number(text) };
+  if (text.includes("@") && !/\s/.test(text)) return { email: text.toLowerCase() };
+  throw new Error(CONTACT_USAGE);
+}
+
 export const HELP_TEXT = `Usage: pnpm start [command] [arguments]
 Each run does one command. With no command, it captures LinkedIn posts.
 
@@ -79,7 +89,7 @@ Stored posts
 Contacts
   pnpm start --sync-contacts               one contact per e-mail address in the saved offers
   pnpm start --contacts [status]           list contacts, optionally only one status
-  pnpm start --contact <id>                one contact: its posts and status history
+  pnpm start --contact <id|email>          one contact, by id or e-mail address: its posts and status history
   pnpm start --mark <id> <status> ["note"]  change a contact's status
 
 Drafts (need .env)

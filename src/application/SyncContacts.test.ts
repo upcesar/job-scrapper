@@ -46,6 +46,7 @@ function fakeContacts() {
     },
     findAll: notUsed,
     findById: notUsed,
+    findByEmail: notUsed,
     history: notUsed,
     changeStatus: notUsed,
     createDraft: notUsed,

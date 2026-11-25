@@ -92,7 +92,7 @@ test("does not open the page when keywords are empty", async () => {
   assert.equal(opened.length, 0);
 });
 
-test("logs each post's result at debug level", async () => {
+test("logs each saved or duplicate post at info level", async () => {
   const repo = fakeRepository();
   await repo.save(post("a"));
   const { logger, entries } = fakeLogger();
@@ -100,10 +100,11 @@ test("logs each post's result at debug level", async () => {
   await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, logger).execute("react");
 
   assert.deepEqual(
-    entries.map((e) => [e.level, e.message, e.fields?.externalId]),
+    entries.map((e) => [e.level, e.message]),
     [
-      ["debug", "Duplicate post", "a"],
-      ["debug", "Saved post", "b"],
+      ["info", "Posts collected, checking each one"],
+      ["info", "Post duplicate"],
+      ["info", "Post saved"],
     ],
   );
 });
@@ -117,15 +118,24 @@ test("discards posts that are not job offers, without saving them", async () => 
   assert.deepEqual(summary, { found: 2, notJobOffers: 1, saved: 1, duplicates: 0 });
 });
 
-test("logs each discarded post with what is needed to spot a missed offer", async () => {
+test("logs every post with only its owner, date and first four words", async () => {
   const { logger, entries } = fakeLogger();
+  const dated = Post.create({
+    source: "linkedin",
+    externalId: "d",
+    body: "Hiring: .NET developer for our team. Location: Remote.",
+    authorName: "Jane Doe",
+    postedAt: new Date("2026-11-20T10:00:00Z"),
+  });
 
-  await new CapturePosts(fakeSearchPage([article("x")]).page, fakeRepository(), logger).execute("react");
+  await new CapturePosts(fakeSearchPage([dated, article("x")]).page, fakeRepository(), logger).execute("react");
 
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0]?.level, "debug");
-  assert.equal(entries[0]?.message, "Discarded post: not a job offer");
-  assert.equal(entries[0]?.fields?.externalId, "x");
-  assert.equal(entries[0]?.fields?.signals, "");
-  assert.equal(entries[0]?.fields?.preview, "Read every contract clause before signing (x).");
+  const posts = entries.filter((e) => e.message.startsWith("Post "));
+  assert.deepEqual(
+    posts.map((e) => [e.level, e.message, e.fields]),
+    [
+      ["info", "Post saved", { author: "Jane Doe", postedAt: "2026-11-20", preview: "Hiring: .NET developer for..." }],
+      ["info", "Post discarded: not a job offer", { author: null, postedAt: "unknown", preview: "Read every contract clause..." }],
+    ],
+  );
 });

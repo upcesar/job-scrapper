@@ -126,6 +126,11 @@ export class PrismaContactRepository implements ContactRepository {
     return row ? this.toStored(row) : null;
   }
 
+  async findByEmail(email: string): Promise<StoredContact | null> {
+    const row = await this.prisma.contact.findUnique({ where: { email } });
+    return row ? this.toStored(row) : null;
+  }
+
   async history(id: number): Promise<ContactEvent[]> {
     const rows = await this.prisma.contactEvent.findMany({ where: { contactId: id }, orderBy: { id: "asc" } });
     return rows.map((row) => ({

@@ -1,3 +1,4 @@
+import type { Post } from "../domain/Post.js";
 import { SearchQuery } from "../domain/SearchQuery.js";
 import type { Logger } from "./Logger.js";
 import type { PostRepository } from "./PostRepository.js";
@@ -11,8 +12,17 @@ export interface CaptureSummary {
   duplicates: number;
 }
 
-/** Enough of a discarded post to notice a missed offer in the logs. */
-const PREVIEW_LENGTH = 120;
+const PREVIEW_WORDS = 4;
+
+/** What one log line says about a post: who wrote it, when, and its first words, so it can be told apart without the full text. */
+function describe(post: Post): { author: string | null; postedAt: string; preview: string } {
+  const words = post.body.split(/\s+/).filter(Boolean);
+  return {
+    author: post.authorName,
+    postedAt: post.postedAt?.toISOString().slice(0, 10) ?? "unknown",
+    preview: `${words.slice(0, PREVIEW_WORDS).join(" ")}...`,
+  };
+}
 
 /** Use case: search for the keywords and store every new job offer found. */
 export class CapturePosts {
@@ -25,28 +35,20 @@ export class CapturePosts {
   async execute(keywords: string): Promise<CaptureSummary> {
     await this.searchPage.open(SearchQuery.create(keywords));
     const found = await this.searchPage.collectPosts();
+    this.logger.info("Posts collected, checking each one", { found: found.length });
 
     let notJobOffers = 0;
     let saved = 0;
     for (const post of found) {
-      const { isJobOffer, signals } = post.jobOffer;
-      if (!isJobOffer) {
+      if (!post.jobOffer.isJobOffer) {
         notJobOffers++;
-        this.logger.debug("Discarded post: not a job offer", {
-          externalId: post.externalId,
-          author: post.authorName,
-          signals: signals.join(","),
-          preview: post.body.replace(/\s+/g, " ").slice(0, PREVIEW_LENGTH),
-        });
+        this.logger.info("Post discarded: not a job offer", describe(post));
         continue;
       }
 
       const result = await this.posts.save(post);
       if (result === "saved") saved++;
-      this.logger.debug(result === "saved" ? "Saved post" : "Duplicate post", {
-        externalId: post.externalId,
-        author: post.authorName,
-      });
+      this.logger.info(result === "saved" ? "Post saved" : "Post duplicate", describe(post));
     }
     return { found: found.length, notJobOffers, saved, duplicates: found.length - notJobOffers - saved };
   }

@@ -18,7 +18,7 @@ pnpm start --remove-non-job-offers  # delete stored posts the job-offer rule rej
 pnpm start --reclassify           # re-apply the job-offer rule to the stored flags
 pnpm start --sync-contacts        # one contact per e-mail address in the saved offers
 pnpm start --contacts [status]    # list contacts, optionally only one status
-pnpm start --contact <id>         # one contact: its posts and status history
+pnpm start --contact <id|email>   # one contact, by id or e-mail: its posts and status history
 pnpm start --mark <id> <status> ["note"]  # change a contact's status
 pnpm start --test-llm             # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
 pnpm start --prepare              # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
@@ -50,7 +50,7 @@ A post is a job offer when it has a hiring or contract signal, at least two sign
 SELECT id, author_name, job_signals FROM posts;
 ```
 
-**Discarded posts are never stored.** A real offer the rule wrongly rejects is lost without a trace in the database. To spot one, run with `LOG_LEVEL=debug`: every discarded post is logged with its author, signals and opening text.
+**Discarded posts are never stored.** A real offer the rule wrongly rejects is lost without a trace in the database. To spot one, read the log: every discarded post is logged at the default level with its author, date and first four words.
 
 After changing the dictionary in `src/domain/jobOfferRules.ts`:
 
@@ -63,7 +63,7 @@ After changing the dictionary in `src/domain/jobOfferRules.ts`:
 E-mail outreach is being built in phases ([design](specs/008-email-outreach/design.md)). The first phase ([spec 008](specs/008-email-outreach/spec.md)) turns the saved offers into **contacts**: one per e-mail address found in the post text, named after the post's author. A later post with a known address is linked to the existing contact, never turned into a second one.
 
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
-- `--contacts [status]` lists them; `--contact <id>` shows one with its posts and every status change.
+- `--contacts [status]` lists them; `--contact <id|email>` shows one, found by id or by e-mail address (any letter case), with its posts and every status change.
 - `--mark <id> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
 - `pnpm outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
 
@@ -187,7 +187,7 @@ Every step is logged to **stderr** as one line: time, level, scope and `key=valu
 2026-11-17T23:14:35.901Z INFO  [main] Capture finished found=72 notJobOffers=38 saved=0 duplicates=34 durationMs=30998
 ```
 
-Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. `debug` adds per-scroll counts, per-post saved/duplicate lines and error stack traces.
+Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. The default level already logs every post read during capture (saved, duplicate or discarded) with only its owner, date and first four words and, in `--prepare`, a `Drafting e-mail` line before each AI call and a `Draft written` line after it (subject, tokens, whether it needed a rewrite). `debug` adds per-scroll counts and error stack traces.
 
 ```powershell
 $env:LOG_LEVEL = "debug"; pnpm start     # PowerShell
