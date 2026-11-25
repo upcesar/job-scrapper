@@ -19,7 +19,7 @@ pnpm start --reclassify           # re-apply the job-offer rule to the stored fl
 pnpm start --sync-contacts        # one contact per e-mail address in the saved offers
 pnpm start --contacts [status]    # list contacts, optionally only one status
 pnpm start --contact <id|email>   # one contact, by id or e-mail: its posts and status history
-pnpm start --mark <id> <status> ["note"]  # change a contact's status
+pnpm start --mark <id|email> <status> ["note"]  # change a contact's status
 pnpm start --test-llm             # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
 pnpm start --prepare              # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
 pnpm start --review               # approve / edit / skip / never / quit each draft
@@ -64,7 +64,7 @@ E-mail outreach is being built in phases ([design](specs/008-email-outreach/desi
 
 - `--sync-contacts` creates the missing contacts and logs the totals. Running it again changes nothing.
 - `--contacts [status]` lists them; `--contact <id|email>` shows one, found by id or by e-mail address (any letter case), with its posts and every status change.
-- `--mark <id> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
+- `--mark <id|email> <status> ["note"]` records what happened, e.g. `--mark 12 replied "call on Friday"` or `--mark anna@acme.io replied "call on Friday"`. Only the moves in the [status table](specs/008-email-outreach/spec.md#status-transitions) are allowed; `do_not_contact` is final.
 - `pnpm outreach` chains the steps and stops at the first failure: `--prepare` (which syncs first), `--review`, then `--send`.
 
 On the current data, 62 of the 91 saved offers contain an address (exactly the posts with the `email` signal), giving 61 contacts, since one recruiter posted twice. The other 29 offers have no address and are only reachable on LinkedIn.

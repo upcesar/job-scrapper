@@ -101,3 +101,8 @@ for (const bad of [undefined, "", "anna", "0", "-3", "1.5", "anna @acme.io"]) {
     assert.throws(() => parseContactRef(bad), { message: CONTACT_USAGE });
   });
 }
+
+test("--mark reuses the contact reference with its own usage line", () => {
+  assert.deepEqual(parseContactRef("Anna@Acme.io", "Usage: mark"), { email: "anna@acme.io" });
+  assert.throws(() => parseContactRef("anna", "Usage: mark"), { message: "Usage: mark" });
+});

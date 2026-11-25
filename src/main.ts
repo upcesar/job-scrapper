@@ -24,7 +24,7 @@ import { PrismaPostRepository } from "./infrastructure/persistence/PrismaPostRep
 import { FileProfileSource } from "./infrastructure/profile/FileProfileSource.js";
 import { TerminalDraftReviewer } from "./infrastructure/terminal/TerminalDraftReviewer.js";
 
-const MARK_USAGE = 'Usage: pnpm start --mark <id> <status> ["note"]';
+const MARK_USAGE = 'Usage: pnpm start --mark <id|email> <status> ["note"]';
 const RESOLVE_USAGE = "Usage: pnpm start --outbox-resolve <id> sent|retry";
 
 const args = withoutSeparator(process.argv.slice(2));
@@ -105,7 +105,15 @@ try {
       break;
     }
     case "--mark": {
-      const id = parseId(argAfter(args, "--mark"), MARK_USAGE);
+      const ref = parseContactRef(argAfter(args, "--mark"), MARK_USAGE);
+      let id: number;
+      if ("id" in ref) {
+        id = ref.id;
+      } else {
+        const found = await contacts.findByEmail(ref.email);
+        if (!found) throw new Error(`No contact with e-mail ${ref.email}.`);
+        id = found.id;
+      }
       const status = argAfter(args, "--mark", 2);
       if (status === undefined) throw new Error(MARK_USAGE);
       const result = await new MarkContact(contacts, newLogger("contacts")).execute(

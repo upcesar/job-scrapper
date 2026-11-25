@@ -64,12 +64,12 @@ export function wantsHelp(args: readonly string[]): boolean {
 
 export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
 
-/** What `--contact` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
-export function parseContactRef(value: string | undefined): { id: number } | { email: string } {
+/** What `--contact` or `--mark` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
+export function parseContactRef(value: string | undefined, usage: string = CONTACT_USAGE): { id: number } | { email: string } {
   const text = value?.trim() ?? "";
   if (/^\d+$/.test(text) && Number(text) > 0) return { id: Number(text) };
   if (text.includes("@") && !/\s/.test(text)) return { email: text.toLowerCase() };
-  throw new Error(CONTACT_USAGE);
+  throw new Error(usage);
 }
 
 export const HELP_TEXT = `Usage: pnpm start [command] [arguments]
@@ -90,7 +90,7 @@ Contacts
   pnpm start --sync-contacts               one contact per e-mail address in the saved offers
   pnpm start --contacts [status]           list contacts, optionally only one status
   pnpm start --contact <id|email>          one contact, by id or e-mail address: its posts and status history
-  pnpm start --mark <id> <status> ["note"]  change a contact's status
+  pnpm start --mark <id|email> <status> ["note"]  change a contact's status
 
 Drafts (need .env)
   pnpm start --test-llm                    send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
