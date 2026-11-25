@@ -38,4 +38,26 @@ export const SIGNAL_PATTERNS: Record<JobSignal, RegExp[]> = {
  * Phrases from pitches and advice that reuse job vocabulary.
  * Only add one after checking that no real job post contains it.
  */
-export const EXCLUSIONS: RegExp[] = [/partnership/, /hiring manager/, /\bi offer\b/, /bench resources/];
+export const EXCLUSIONS: RegExp[] = [
+  /partnership/, /hiring manager/, /\bi offer\b/, /bench resources/,
+  ...jobSeekerPhrases(),
+];
+
+/**
+ * Candidates advertising themselves (spec 006, amended 2026-11-25): they list skills, "contract", "remote" and an
+ * e-mail, so they look like offers. Every phrase is first person or sits at the very start of the post, because
+ * recruiters paste "#opentowork" and "bench sales" hashtags into real job posts. Mined from posts 5, 7, 95, 104,
+ * 107, 109, 145, 163, 164 and 179, and checked against the other stored posts: none of them contains one.
+ */
+function jobSeekerPhrases(): RegExp[] {
+  return [
+    /not a hiring post/,
+    /not for bench sales/,
+    /\b(i['’]m|i am)( currently| now)? (#?open ?to ?work|open to (new|work|opportunit|remote|freelance|contract work)|looking for (my|a new|new|an? next)|seeking (my|a new|new)|exploring (my|new)|available (for|to start))/,
+    /^[^a-z]*open to (work|remote|new|opportunit|contract|freelance)/,
+    /\bmy next (role|opportunity|position|move)\b/,
+    /\bi can start\b/,
+    /\bwhat (do )?i bring\b/,
+    /recruiter network/,
+  ];
+}

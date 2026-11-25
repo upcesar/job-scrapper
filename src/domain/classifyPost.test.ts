@@ -54,6 +54,32 @@ test("exclusion phrases veto pitches and advice that reuse job vocabulary", () =
   for (const pitch of pitches) assert.equal(classifyPost(pitch).isJobOffer, false, pitch);
 });
 
+test("candidates advertising themselves are not job offers", () => {
+  const seekers = [
+    "❌ NOT A HIRING POST\n🚫 NOT FOR BENCH SALES RECRUITERS\nMy next opportunity: Senior .NET Developer. Remote | Hybrid. Contract. 11+ years. 📧 me@mail.com",
+    "I'm open to new opportunities! After 11+ years in .NET. Remote contract roles, C2C. Reach me at me@mail.com",
+    "I'm looking for my next role as a Technical Lead (.NET). Remote or hybrid, B2B contract. me@mail.com",
+    "Open to Work | Senior Software Engineer | Remote contract, 8+ years of experience. me@mail.com",
+    "🟢 Open to Remote Contract Work: .NET, 14 years of experience. W2 or C2C. me@mail.com",
+    "Hi everyone! I’m #OpenToWork and looking for a remote B2B contract as a Senior .NET Developer. me@mail.com",
+    "My notice period just ended. I can start your project tomorrow. Remote, C2C, 8+ years. me@mail.com",
+    "Here is what I bring to a remote contract team: .NET 8, Azure. 10+ years of experience. me@mail.com",
+    "To my recruiter network: I am available for W2 contract roles, remote. 12+ years of experience. me@mail.com",
+  ];
+
+  for (const seeker of seekers) assert.equal(classifyPost(seeker).isJobOffer, false, seeker);
+});
+
+test("recruiters who paste #opentowork or ask for candidates open to remote work still offer jobs", () => {
+  const offers = [
+    "We're Hiring! Senior .NET Developer, contract, remote. Requirements: 8+ years of experience. Send resumes to jobs@acme.io #opentowork #c2c #benchsales",
+    "Job Title: AI Agentic Platform Developer. Location: 100% Remote. Contract. Important: Open to remote candidates with any background. Skills: Python. jobs@acme.io",
+    "Hiring: .NET developer. Remote, W2 contract. Must have 5+ years of experience. We are looking for a developer who can start ASAP. jobs@acme.io",
+  ];
+
+  for (const offer of offers) assert.equal(classifyPost(offer).isJobOffer, true, offer);
+});
+
 test("styled Unicode text is read as plain text", () => {
   assert.deepEqual(classifyPost("𝐇𝐢𝐫𝐢𝐧𝐠: .NET dev | 𝐑𝐞𝐦𝐨𝐭𝐞").signals, ["hiring", "work_mode"]);
 });

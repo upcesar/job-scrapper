@@ -51,7 +51,17 @@ WITH dictionary(category, pattern) AS (VALUES
   ('skills', '*tech stack*'),
   -- Exclude: phrases from pitches and advice that reuse job vocabulary
   ('exclude', '*partnership*'), ('exclude', '*hiring manager*'), ('exclude', '*i offer*'),
-  ('exclude', '*bench resources*')
+  ('exclude', '*bench resources*'),
+  -- Exclude: candidates advertising themselves (spec 006, amended 2026-11-25)
+  ('exclude', '*not a hiring post*'), ('exclude', '*not for bench sales*'),
+  ('exclude', '*i''m open to new*'), ('exclude', '*i’m open to new*'), ('exclude', '*i am open to new*'),
+  ('exclude', '*i''m open to work*'), ('exclude', '*i’m #opentowork*'), ('exclude', '*i am open to work*'),
+  ('exclude', '*i''m looking for my*'), ('exclude', '*i’m looking for my*'), ('exclude', '*i am looking for my*'),
+  ('exclude', '*my next role*'), ('exclude', '*my next opportunity*'), ('exclude', '*my next position*'),
+  ('exclude', '*i can start*'), ('exclude', '*what i bring*'), ('exclude', '*what do i bring*'),
+  ('exclude', '*recruiter network*'),
+  -- The domain rule anchors these two to the start of the post; GLOB can't, so the SQL matches them anywhere.
+  ('exclude', '*open to work |*'), ('exclude', '*open to remote contract work*')
 ),
 matched AS (
   SELECT DISTINCT p.id AS post_id, d.category

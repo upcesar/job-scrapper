@@ -22,6 +22,9 @@ For every new contact, an AI model writes the first e-mail (subject and body) fr
 - Adapters for other providers. The interface is ready for them, and only Anthropic is built.
 - Lists of stock phrases in Portuguese and Spanish. The checks on numbers, visa words and location cover every language. The stock-phrase list starts in English only.
 
+## Amendment 2026-11-25
+`--prepare` drafts a `new` contact only from a post the current job-offer rule still accepts. A contact whose posts are all rejected (for example after the rule learned to exclude candidates' own posts, spec 006) is counted in `withoutPost`, logged as `Contact without a job-offer post, no draft`, and left as `new`, so no e-mail goes out and no data has to be deleted first.
+
 ## Anti-goals
 - A draft that claims experience the profile doesn't contain.
 - A draft that mentions rate, visa or work permit, or the user's location when time zone doesn't matter.

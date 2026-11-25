@@ -128,7 +128,7 @@ function run(options: {
 }
 
 test("drafts with the post's language and appends the signature", async () => {
-  const portuguese = post(1, "Vaga: desenvolvedor .NET. Estamos contratando, você vai trabalhar com nossa equipe. CV para JOBS@acme.io");
+  const portuguese = post(1, "Hiring: desenvolvedor .NET, remote. Estamos contratando, você vai trabalhar com nossa equipe. CV para JOBS@acme.io");
   const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [portuguese], replies: [good] });
 
   await prepare.execute();
@@ -240,7 +240,32 @@ test("a contact without a post is counted, not drafted", async () => {
 
   assert.equal(summary.withoutPost, 1);
   assert.equal(contacts.drafts.length, 0);
-  assert.ok(log.entries.some((e) => e.level === "warn" && e.message === "Contact without a post, no draft"));
+  assert.ok(log.entries.some((e) => e.level === "warn" && e.message === "Contact without a job-offer post, no draft"));
+});
+
+test("a contact whose only post is no longer a job offer is not drafted", async () => {
+  const seeker = post(1, "I'm open to new opportunities! Remote contract roles, 11+ years of experience. Reach me at jobs@acme.io");
+  const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [seeker], replies: [] });
+
+  const summary = await prepare.execute();
+
+  assert.equal(summary.withoutPost, 1);
+  assert.equal(contacts.drafts.length, 0);
+  assert.equal(writer.prompts.length, 0);
+});
+
+test("a contact with a seeker post and an offer post is drafted from the offer", async () => {
+  const seeker = post(1, "I'm open to new opportunities! Remote contract roles, 11+ years of experience. Reach me at jobs@acme.io");
+  const { prepare, contacts, writer } = run({
+    contacts: [contact(1, "jobs@acme.io", [1, 2])],
+    posts: [seeker, englishPost(2)],
+    replies: [good],
+  });
+
+  await prepare.execute();
+
+  assert.equal(contacts.drafts.length, 1);
+  assert.ok(writer.prompts[0]?.user.includes("Post 2."));
 });
 
 test("sums tokens and logs the summary", async () => {

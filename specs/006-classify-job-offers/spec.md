@@ -49,6 +49,16 @@ A post is a job offer when **all** of these hold:
 - [x] `--reclassify` and `--saved-data --jobs` work on the real database
 - [x] `check:classifier` against the 130 labelled posts matches the SQL query: 91 of 91 offers found, 0 false positives
 
+## Amendment 2026-11-25: candidates advertising themselves
+Posts 104 and 109 ("NOT A HIRING POST", "NOT FOR BENCH SALES RECRUITERS", "My next opportunity") were accepted as offers. A job seeker lists skills, "contract", "remote" and an e-mail address, which is exactly the evidence the rule looks for, and the app e-mailed them as if they were recruiters. Ten stored posts were of this kind (ids 5, 7, 95, 104, 107, 109, 145, 163, 164, 179), and six of their authors had already been e-mailed.
+
+- **New exclusion phrases**, all first person or at the very start of the post: "not a hiring post", "not for bench sales", "I'm / I am open to new / work / opportunities / remote / freelance / contract work", "I'm / I am #opentowork", "I'm looking for my / a new / next ...", "I'm seeking / exploring my / new", "I'm available for / to start", "my next role / opportunity / position / move", "I can start", "what (do) I bring", "recruiter network", and a post that begins with "Open to work / remote / new / opportunities / contract / freelance".
+- **Not used on purpose:** the bare hashtag `#opentowork` and `#benchsales`. Recruiters paste them into real job posts (posts 12, 79, 135 and 175), so they are not evidence.
+- **Checked against the stored posts:** of 195 posts, exactly the ten above flip to "not a job offer", and none of the recruiter posts with look-alike wording (for example "Open to remote candidates with any background") changes.
+- **Verification query:** `sql/job-offers.sql` carries the same phrases. GLOB cannot anchor to the start of a post, so the two "Open to ..." phrases match anywhere in the SQL. On the live database both give 185 offers.
+- **Tests:** a candidate-post test with nine examples, and a test that recruiter posts with `#opentowork`, "open to remote candidates" and "start ASAP" stay offers.
+- **Posts already stored** are not touched by this change. `--reclassify` re-marks them, and `--remove-non-job-offers` deletes them.
+
 ## Verification query
 The original SQL version of the rule is kept in `sql/job-offers.sql` as an independent reference. Run it with `npm run sql -- sql/job-offers.sql data/labelled-posts.db`. On 2026-11-17 it returned the same 91 posts as `is_job_offer = 1`, on both the labelled snapshot and the live database.
 

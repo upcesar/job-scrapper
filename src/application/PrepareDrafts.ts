@@ -39,10 +39,11 @@ export class PrepareDrafts {
     const summary: PrepareDraftsSummary = { drafted: 0, withWarnings: 0, withoutPost: 0, inputTokens: 0, outputTokens: 0 };
 
     for (const stored of await this.contacts.findAll("new")) {
-      const post = stored.posts.map((ref) => postsById.get(ref.id)).find((found) => found !== undefined);
+      // A post the rule no longer accepts (a stricter rule, or a candidate's own post) must not get an e-mail.
+      const post = stored.posts.map((ref) => postsById.get(ref.id)).find((found) => found?.jobOffer.isJobOffer);
       if (!post) {
         summary.withoutPost++;
-        this.logger.warn("Contact without a post, no draft", { contactId: stored.id, email: stored.contact.email });
+        this.logger.warn("Contact without a job-offer post, no draft", { contactId: stored.id, email: stored.contact.email });
         continue;
       }
       try {
