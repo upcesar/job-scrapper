@@ -210,3 +210,15 @@ test("stores the detected language", async () => {
   const row = new DatabaseSync(path).prepare("SELECT lang FROM posts").get();
   assert.deepEqual({ ...row }, { lang: "pt" });
 });
+
+test("a post starts unjudged and keeps the AI verdict", async () => {
+  const repo = await newRepo();
+  await repo.save(dotnet);
+
+  assert.equal((await repo.findById(1))?.aiRemote, null);
+  for (const verdict of [false, true, null]) {
+    await repo.setAiRemote(1, verdict);
+    assert.equal((await repo.findById(1))?.aiRemote, verdict);
+    assert.equal((await repo.findAllWithIds())[0]?.aiRemote, verdict);
+  }
+});

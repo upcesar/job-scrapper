@@ -96,6 +96,7 @@ function fakePosts(stored: StoredPost[]): PostRepository {
     findAllWithIds: async () => stored,
     findById: notUsed,
     save: notUsed,
+    setAiRemote: notUsed,
     search: notUsed,
     findAll: notUsed,
     removeNearDuplicates: notUsed,
@@ -113,6 +114,7 @@ const contact = (id: number, email: string, postIds: number[]): StoredContact =>
 
 const post = (id: number, body: string): StoredPost => ({
   id,
+  aiRemote: null,
   post: Post.create({ source: "linkedin", externalId: `urn:${id}`, authorName: "Jane Doe", body }),
 });
 

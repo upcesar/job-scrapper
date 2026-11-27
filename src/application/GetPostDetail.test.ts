@@ -16,6 +16,7 @@ function posts(stored: StoredPost[]): PostRepository {
   return {
     findById: async (id) => stored.find((row) => row.id === id) ?? null,
     findAllWithIds: notUsed,
+    setAiRemote: notUsed,
     save: notUsed,
     search: notUsed,
     findAll: notUsed,
@@ -38,7 +39,7 @@ const stored = (id: number, email: string, name: string | null): StoredContact =
 
 test("joins a post with the contacts found in it", async () => {
   const useCase = new GetPostDetail(
-    posts([{ id: 7, post }]),
+    posts([{ id: 7, post, aiRemote: null }]),
     contacts({ 7: [stored(1, "a@acme.io", "Ann"), stored(2, "b@acme.io", null)] }),
   );
 
@@ -53,7 +54,7 @@ test("joins a post with the contacts found in it", async () => {
 });
 
 test("a post without contacts has an empty list", async () => {
-  const detail = await new GetPostDetail(posts([{ id: 7, post }]), contacts({})).execute(7);
+  const detail = await new GetPostDetail(posts([{ id: 7, post, aiRemote: null }]), contacts({})).execute(7);
   assert.deepEqual(detail?.contacts, []);
 });
 

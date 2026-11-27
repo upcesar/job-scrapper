@@ -53,6 +53,7 @@ function fakeRepository(): PostRepository & { saved: Post[] } {
     async findById() {
       return null;
     },
+    async setAiRemote() {},
     async findAll() {
       return saved;
     },

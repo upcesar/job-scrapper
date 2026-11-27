@@ -9,6 +9,8 @@
 // Not modelled here (Prisma can't express them); they live in the init migration as raw SQL:
 //   - posts_fts: the FTS5 table behind keyword search
 //   - unlink_deleted_post: trigger that drops contact_posts links when a post is deleted
+// and in the remote_only migration:
+//   - constraints_phrase: partial unique index on non-empty phrases. Delete any "DROP INDEX constraints_phrase" too.
 
 generator client {
   provider            = "prisma-client"
@@ -38,6 +40,8 @@ model Post {
   isJobOffer     Int     @default(0) @map("is_job_offer")
   jobSignals     String  @default("") @map("job_signals")
   lang           String  @default("en")
+  // Spec 017: the AI's verdict, 1 remote, 0 not remote, null not judged.
+  aiRemote       Int?    @map("ai_remote")
 
   @@unique([source, externalId])
   @@map("posts")
@@ -98,9 +102,24 @@ model Outbox {
   sentAt         String? @map("sent_at")
   lang           String
   warnings       String  @default("")
+  // Spec 017: what a draft was written from, so an unchanged one is not written again.
+  fingerprint    String?
   contact        Contact @relation(fields: [contactId], references: [id])
 
   // Spec 010: the rolling send caps count rows by sent_at.
   @@index([sentAt], map: "outbox_sent_at")
   @@map("outbox")
+}
+
+// Spec 017: phrases that mark a post as not remote.
+model Constraint {
+  id        Int     @id @default(autoincrement())
+  phrase    String
+  source    String
+  active    Int     @default(1)
+  postId    Int?    @map("post_id")
+  note      String?
+  createdAt String  @map("created_at")
+
+  @@map("constraints")
 }

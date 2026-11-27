@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Post } from "../../domain/Post.js";
 import { openDatabase } from "./database.js";
+import { PrismaConstraintRepository } from "./PrismaConstraintRepository.js";
 import { PrismaPostRepository } from "./PrismaPostRepository.js";
 
 const newPath = () => join(mkdtempSync(join(tmpdir(), "job-scrapper-db-")), "nested", "posts.db");
@@ -17,7 +18,7 @@ test("a new database gets its folder, every table, the search index and the trig
   await openDatabase(path);
 
   const tables = names(path, "table");
-  for (const table of ["posts", "contacts", "contact_posts", "contact_events", "outbox", "posts_fts", "_prisma_migrations"]) {
+  for (const table of ["posts", "contacts", "contact_posts", "contact_events", "outbox", "constraints", "posts_fts", "_prisma_migrations"]) {
     assert.ok(tables.includes(table), table);
   }
   assert.ok(names(path, "trigger").includes("unlink_deleted_post"));
@@ -54,6 +55,8 @@ test("a database from before Prisma is kept as it is and its rows still read", a
 
   const [post] = await new PrismaPostRepository(prisma).findAll();
   assert.equal(post?.externalId, "urn:old");
+  assert.equal((await new PrismaPostRepository(prisma).findAllWithIds())[0]?.aiRemote, null);
+  assert.equal((await new PrismaConstraintRepository(prisma).findActivePhrases()).length, 15);
   assert.equal((await new PrismaPostRepository(prisma).search("remota")).length, 1);
   const applied = new DatabaseSync(path).prepare("SELECT COUNT(*) AS n FROM _prisma_migrations").get() as { n: number };
   assert.ok(applied.n >= 1);

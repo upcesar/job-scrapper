@@ -23,6 +23,7 @@ function fakePosts(stored: StoredPost[]): PostRepository {
     findAllWithIds: async () => stored,
     findById: notUsed,
     save: notUsed,
+    setAiRemote: notUsed,
     search: notUsed,
     findAll: notUsed,
     removeNearDuplicates: notUsed,
@@ -72,6 +73,7 @@ function fakeContacts() {
 
 const offer = (id: number, text: string, authorName: string | null = null): StoredPost => ({
   id,
+  aiRemote: null,
   post: Post.create({ source: "linkedin", externalId: `urn:${id}`, authorName, body: `Hiring: .NET developer. Location: Remote. ${text}` }),
 });
 
@@ -120,6 +122,7 @@ test("running twice creates nothing new", async () => {
 
 test("ignores posts the job-offer rule rejects", async () => {
   const legal: StoredPost = {
+    aiRemote: null,
     id: 1,
     post: Post.create({ source: "linkedin", externalId: "urn:1", body: "Read every contract clause. Questions: law@firm.io" }),
   };

@@ -78,12 +78,16 @@ export class PrismaPostRepository implements PostRepository {
 
   async findAllWithIds(): Promise<StoredPost[]> {
     const rows = await this.prisma.post.findMany({ orderBy: { id: "asc" } });
-    return rows.map((row) => ({ id: row.id, post: toPost(row) }));
+    return rows.map(toStoredPost);
   }
 
   async findById(id: number): Promise<StoredPost | null> {
     const row = await this.prisma.post.findUnique({ where: { id } });
-    return row ? { id: row.id, post: toPost(row) } : null;
+    return row ? toStoredPost(row) : null;
+  }
+
+  async setAiRemote(postId: number, verdict: boolean | null): Promise<void> {
+    await this.prisma.post.updateMany({ where: { id: postId }, data: { aiRemote: verdict === null ? null : Number(verdict) } });
   }
 
   async findAll(): Promise<Post[]> {
@@ -122,6 +126,10 @@ export async function insertPost(tx: Tx, post: Post): Promise<boolean> {
   });
   await tx.$executeRaw`INSERT INTO posts_fts (rowid, body, author_name) VALUES (${id}, ${post.body}, ${post.authorName ?? ""})`;
   return true;
+}
+
+function toStoredPost(row: PostRecord): StoredPost {
+  return { id: row.id, post: toPost(row), aiRemote: row.aiRemote === null ? null : row.aiRemote === 1 };
 }
 
 /** Removes a post and its keyword-search entry. */
