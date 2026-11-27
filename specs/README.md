@@ -44,3 +44,4 @@ specs/
 | 013 | [List a contact's posts as a table](013-contact-posts-table/spec.md) | Implemented |
 | 014 | [Show one post in detail](014-post-detail/spec.md) | Implemented |
 | 015 | [Do not e-mail the same recruiter or company twice](015-no-repeat-outreach/spec.md) | Implemented |
+| 016 | [Show the post description in review](016-review-post-description/spec.md) | Implemented |

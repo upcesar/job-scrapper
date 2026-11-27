@@ -144,7 +144,7 @@ Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `##
 
 An AI error (no credit, a refusal, a network problem) stops the run; the drafts already written are kept, and running `--prepare` again continues with the rest.
 
-`pnpm start --review` shows each draft (address, name, language, post link, warnings, subject and body) and asks:
+`pnpm start --review` shows each draft and asks what to do with it. The screen has the address, name and language, then each post's link (or id) with its full text, a separation line, and the warnings, subject and body ([spec 016](specs/016-review-post-description/spec.md)):
 
 | Key | Does |
 | --- | --- |
@@ -234,6 +234,7 @@ src/
     buildEmailPrompt.ts            The provider-neutral prompt for one e-mail
     checkEmailStyle.ts             The plain-style rules (phrase lists in emailStyleRules.ts)
     messageText.ts                 The To:/Subject:/body text used when editing a draft
+    formatDraftReview.ts           The --review screen: the post's text, then the draft
     sending.ts                     Retry backoff, send caps, the pause between e-mails, Message-IDs
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new ones

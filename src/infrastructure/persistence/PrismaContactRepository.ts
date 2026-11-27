@@ -7,6 +7,7 @@ import type {
   Draft,
   DraftContent,
   DraftMeta,
+  DraftPost,
   LinkResult,
   OutboxRow,
   OutboxStatus,
@@ -54,7 +55,7 @@ export class PrismaContactRepository implements ContactRepository {
         id: row.id,
         contactId: row.contactId,
         contactName: row.contact.name,
-        posts: await postsOf(this.prisma, row.contactId),
+        posts: await draftPostsOf(this.prisma, row.contactId),
         to: row.toAddress,
         subject: row.subject,
         body: row.bodyText,
@@ -323,13 +324,18 @@ async function fromSending(tx: Tx, id: number, data: Parameters<Tx["outbox"]["up
 }
 
 async function postsOf(db: Pick<PrismaClient, "contactPost" | "post">, contactId: number): Promise<ContactPostRef[]> {
+  return (await draftPostsOf(db, contactId)).map(({ id, url }) => ({ id, url }));
+}
+
+/** The contact's posts, oldest first, with their text. */
+async function draftPostsOf(db: Pick<PrismaClient, "contactPost" | "post">, contactId: number): Promise<DraftPost[]> {
   const links = await db.contactPost.findMany({ where: { contactId }, select: { postId: true } });
   const posts = await db.post.findMany({
     where: { id: { in: links.map((link) => link.postId) } },
-    select: { id: true, postUrl: true },
+    select: { id: true, postUrl: true, body: true },
     orderBy: { id: "asc" },
   });
-  return posts.map((post) => ({ id: post.id, url: post.postUrl }));
+  return posts.map((post) => ({ id: post.id, url: post.postUrl, body: post.body }));
 }
 
 function toOutboxRow(row: OutboxRecord): OutboxRow {

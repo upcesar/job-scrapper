@@ -201,11 +201,20 @@ test("createDraft stores a draft and moves the contact to drafted", async () => 
 
   assert.equal(await contacts.createDraft(1, draft, meta, at), 1);
 
-  assert.deepEqual(await contacts.findDrafts(), [
-    { id: 1, contactId: 1, contactName: "Jane", posts: [{ id: 1, url: "https://example.com/post/1" }], ...draft, ...meta },
-  ]);
+  const posts = [{ id: 1, url: "https://example.com/post/1", body: jobPost(1).body }];
+  assert.deepEqual(await contacts.findDrafts(), [{ id: 1, contactId: 1, contactName: "Jane", posts, ...draft, ...meta }]);
   assert.equal((await contacts.findById(1))?.contact.status, "drafted");
   assert.equal((await contacts.history(1)).at(-1)?.note, "draft #1");
+});
+
+test("findDrafts returns each post's text with its line breaks", async () => {
+  const { postRepo, contacts } = await setup();
+  const body = "Hiring: .NET developer.\n\nLocation: Remote.\nSend your CV to jobs@acme.io";
+  await postRepo.save(Post.create({ source: "linkedin", externalId: "urn:lines", body }));
+  await contacts.link(jane(), 3, at);
+  await contacts.createDraft(1, draft, meta, at);
+
+  assert.deepEqual((await contacts.findDrafts())[0]?.posts, [{ id: 3, url: null, body }]);
 });
 
 test("createDraft refuses a contact that is not new", async () => {

@@ -9,6 +9,11 @@ export interface ContactPostRef {
   url: string | null;
 }
 
+/** A post as the review screen shows it, with its full text (spec 016). */
+export interface DraftPost extends ContactPostRef {
+  body: string;
+}
+
 export interface ContactEvent {
   from: ContactStatus | null;
   to: ContactStatus;
@@ -40,7 +45,7 @@ export interface Draft extends DraftContent, DraftMeta {
   id: number;
   contactId: number;
   contactName: string | null;
-  posts: ContactPostRef[];
+  posts: DraftPost[];
 }
 
 export type DismissStatus = "skipped" | "do_not_contact";

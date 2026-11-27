@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createInterface, type Interface } from "node:readline";
 import type { Draft, DraftContent } from "../../application/ContactRepository.js";
 import type { DraftReviewer, ReviewDecision } from "../../application/DraftReviewer.js";
+import { formatDraftReview } from "../../domain/formatDraftReview.js";
 import { formatMessage, parseMessage } from "../../domain/messageText.js";
 
 const PROMPT = "[a]pprove [e]dit [s]kip [n]ever [q]uit > ";
@@ -78,20 +79,8 @@ export class TerminalDraftReviewer implements DraftReviewer {
   }
 
   private show(draft: Draft, content: DraftContent, position: { index: number; total: number }, notice?: string): void {
-    const lines = [
-      "",
-      "─".repeat(80),
-      `Draft ${position.index} of ${position.total} → ${content.to} (${draft.contactName ?? "no name"}) [${draft.language}]`,
-      ...draft.posts.map((post) => `  ${post.url ?? `post #${post.id}`}`),
-      ...draft.warnings.map((warning) => `! ${warning}`),
-      ...(notice ? [`! ${notice}`] : []),
-      "",
-      `Subject: ${content.subject}`,
-      "",
-      content.body,
-      "",
-    ];
-    this.write(`${lines.join("\n")}\n`);
+    const { contactName, language, posts, warnings } = draft;
+    this.write(`${formatDraftReview({ ...position, ...content, contactName, language, posts, warnings, notice })}\n`);
   }
 
   /** Opens the draft in the editor. Returns the edited content, or the reason it could not be read. */
