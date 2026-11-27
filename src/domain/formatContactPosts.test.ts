@@ -8,8 +8,8 @@ test("prints the contact line, the count and an aligned table with the post id f
   const output = formatContactPosts({
     ...contact,
     posts: [
-      { id: 151, postedAt: new Date("2026-11-12T08:00:00Z"), body: "Hiring: .NET developer for our team in Austin" },
-      { id: 178, postedAt: new Date("2026-11-20T10:00:00Z"), body: "We are hiring a senior .NET developer" },
+      { id: 151, postedAt: new Date("2026-11-12T08:00:00Z"), body: "Hiring: .NET developer for our team in Austin, starting next month, fully remote" },
+      { id: 178, postedAt: new Date("2026-11-20T10:00:00Z"), body: "We are hiring a senior .NET developer to join us" },
     ],
   });
 
@@ -19,10 +19,10 @@ test("prints the contact line, the count and an aligned table with the post id f
       "contact: 109 - Sujit Sharma - sujit@acme.io",
       "",
       "2 Posts:",
-      "| post id | post date  | post description                  |",
-      "|---------|------------|-----------------------------------|",
-      "| 178     | 2026-11-20 | We are hiring a senior...         |",
-      "| 151     | 2026-11-12 | Hiring: .NET developer for our... |",
+      "| post id | post date  | post description                                                |",
+      "|---------|------------|-----------------------------------------------------------------|",
+      "| 178     | 2026-11-20 | We are hiring a senior .NET developer to join us                |",
+      "| 151     | 2026-11-12 | Hiring: .NET developer for our team in Austin, starting next... |",
     ].join("\n"),
   );
 });
