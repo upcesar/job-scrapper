@@ -7,7 +7,7 @@ export interface ContactPostsInput {
   posts: { id: number; postedAt: Date | null; body: string }[];
 }
 
-const DESCRIPTION_WORDS = 5;
+const DESCRIPTION_WORDS = 10;
 
 /**
  * The `--contact <id|email> --posts` output (spec 013): the contact line, then the post count and a table of
