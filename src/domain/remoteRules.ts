@@ -13,3 +13,9 @@ export const REMOTE_INTERVIEW: readonly RegExp[] = [
   /\binterview(?:s| mode| type| process)?[^\S\n]*:[^\S\n]*remote\b/g,
   /\bentrevista remota\b/g,
 ];
+
+/** Statements that offer remote work: a learned phrase that is part of one is never activated. */
+export const PROTECTED_PHRASES: readonly string[] = ["100% remote", "fully remote", "work from home", "location: remote", "remote or hybrid"];
+
+/** A learned phrase must be specific enough not to block good posts, and short enough to recur. */
+export const LEARNED_PHRASE_LIMITS = { minWords: 2, maxWords: 8, maxLength: 60 };
