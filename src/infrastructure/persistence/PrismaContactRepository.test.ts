@@ -462,6 +462,7 @@ test("a claim waits for another run's write lock instead of failing", async () =
     `const { DatabaseSync } = require("node:sqlite");
      const { parentPort, workerData } = require("node:worker_threads");
      const db = new DatabaseSync(workerData);
+     db.exec("PRAGMA busy_timeout = 5000");
      db.exec("BEGIN IMMEDIATE");
      db.prepare("UPDATE outbox SET last_error = NULL WHERE id = 999").run();
      parentPort.postMessage("locked");
@@ -474,4 +475,69 @@ test("a claim waits for another run's write lock instead of failing", async () =
 
   assert.equal((await contacts.claimNext(at2, "<m1@x.io>"))?.id, 1);
   await new Promise((resolve) => worker.once("exit", resolve));
+});
+
+// Spec 017: unsent drafts are rewritten or cancelled.
+test("createDraft keeps the fingerprint when there is one", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, { ...meta, fingerprint: "f1" }, at);
+
+  assert.equal((await contacts.findDrafts())[0]?.fingerprint, "f1");
+});
+
+test("a draft without a fingerprint has no fingerprint key", async () => {
+  const { contacts } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  assert.ok(!("fingerprint" in (await contacts.findDrafts())[0]!));
+});
+
+test("rewriteDraft replaces the text of the same draft", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, { ...meta, fingerprint: "f1" }, at);
+  const events = (await contacts.history(1)).length;
+
+  await contacts.rewriteDraft(1, { subject: "New", body: "New body" }, { language: "es", warnings: ["w"], fingerprint: "f2" });
+
+  const [rewritten, ...rest] = await contacts.findDrafts();
+  assert.equal(rest.length, 0);
+  assert.deepEqual(
+    [rewritten?.id, rewritten?.to, rewritten?.subject, rewritten?.body, rewritten?.language, rewritten?.warnings, rewritten?.fingerprint],
+    [1, draft.to, "New", "New body", "es", ["w"], "f2"],
+  );
+  assert.equal(outboxRow(path, 1).status, "draft");
+  assert.equal((await contacts.findById(1))?.contact.status, "drafted");
+  assert.equal((await contacts.history(1)).length, events);
+});
+
+test("cancelDraft cancels the row and gives the contact back as new", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+
+  await contacts.cancelDraft(1, "no qualifying post", at2);
+
+  assert.equal(outboxRow(path, 1).status, "cancelled");
+  assert.equal((await contacts.findById(1))?.contact.status, "new");
+  assert.deepEqual((await contacts.history(1)).at(-1), {
+    from: "drafted",
+    to: "new",
+    note: "cancelled draft #1: no qualifying post",
+    at: at2,
+  });
+  assert.equal((await contacts.findOutreachHistory())[0]?.hasOutbox, false);
+
+  assert.equal(await contacts.createDraft(1, draft, meta, at2), 2);
+  assert.deepEqual((await contacts.findDrafts()).map((found) => found.id), [2]);
+});
+
+test("an approved e-mail can be neither rewritten nor cancelled", async () => {
+  const { contacts, path } = await setupDraft();
+  await contacts.createDraft(1, draft, meta, at);
+  await contacts.approveDraft(1, draft, at);
+
+  await assert.rejects(contacts.rewriteDraft(1, { subject: "New", body: "New" }, meta), { message: "Outbox row 1 is not a draft." });
+  await assert.rejects(contacts.cancelDraft(1, "no qualifying post", at2), { message: "Outbox row 1 is not a draft." });
+
+  assert.deepEqual([outboxRow(path, 1).status, outboxRow(path, 1).subject], ["pending", draft.subject]);
+  assert.equal((await contacts.findById(1))?.contact.status, "queued");
 });

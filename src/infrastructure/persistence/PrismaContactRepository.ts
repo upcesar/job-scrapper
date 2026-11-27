@@ -37,6 +37,7 @@ export class PrismaContactRepository implements ContactRepository {
           status: "draft",
           lang: meta.language,
           warnings: meta.warnings.join("\n"),
+          fingerprint: meta.fingerprint ?? null,
         },
       });
       await addEvent(tx, contactId, "new", "drafted", `draft #${id}`, at);
@@ -61,8 +62,35 @@ export class PrismaContactRepository implements ContactRepository {
         body: row.bodyText,
         language: row.lang as Language,
         warnings: row.warnings === "" ? [] : row.warnings.split("\n"),
+        ...(row.fingerprint === null ? {} : { fingerprint: row.fingerprint }),
       })),
     );
+  }
+
+  async rewriteDraft(id: number, content: Pick<DraftContent, "subject" | "body">, meta: DraftMeta): Promise<void> {
+    await this.transaction(async (tx) => {
+      await draftContact(tx, id);
+      await tx.outbox.update({
+        where: { id },
+        data: {
+          subject: content.subject,
+          bodyText: content.body,
+          lang: meta.language,
+          warnings: meta.warnings.join("\n"),
+          fingerprint: meta.fingerprint ?? null,
+        },
+      });
+    });
+  }
+
+  async cancelDraft(id: number, reason: string, at: Date): Promise<void> {
+    await this.transaction(async (tx) => {
+      const contactId = await draftContact(tx, id);
+      await tx.outbox.update({ where: { id }, data: { status: "cancelled" } });
+      // A system move: --mark still refuses drafted → new, because it would leave the draft row behind.
+      await moveContact(tx, contactId, "drafted", "new", at);
+      await addEvent(tx, contactId, "drafted", "new", `cancelled draft #${id}: ${reason}`, at);
+    });
   }
 
   async approveDraft(id: number, content: DraftContent, at: Date): Promise<void> {

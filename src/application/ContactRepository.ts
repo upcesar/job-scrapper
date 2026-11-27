@@ -39,6 +39,8 @@ export interface DraftMeta {
   language: Language;
   /** Style problems the model did not fix; empty when the draft passed. */
   warnings: string[];
+  /** What the draft was written from (spec 017); absent on drafts written before it. */
+  fingerprint?: string;
 }
 
 export interface Draft extends DraftContent, DraftMeta {
@@ -71,6 +73,10 @@ export interface ContactRepository {
   createDraft(contactId: number, content: DraftContent, meta: DraftMeta, at: Date): Promise<number>;
   /** Drafts of contacts still `drafted`, oldest first. */
   findDrafts(): Promise<Draft[]>;
+  /** New text for a row still in `draft`; address and status stay (spec 017). Throws `Outbox row <id> is not a draft.` */
+  rewriteDraft(id: number, content: Pick<DraftContent, "subject" | "body">, meta: DraftMeta): Promise<void>;
+  /** One transaction: the draft is cancelled, the contact drafted → new, and an event naming the reason (spec 017). */
+  cancelDraft(id: number, reason: string, at: Date): Promise<void>;
   /** One transaction: the draft becomes pending with this content, the contact drafted → queued, and an event. */
   approveDraft(id: number, content: DraftContent, at: Date): Promise<void>;
   /** One transaction: the draft is cancelled and the contact drafted → status. */

@@ -77,6 +77,8 @@ function fakeContacts(stored: StoredContact[], extra: OutreachFact[] = []) {
     findDrafts: notUsed,
     approveDraft: notUsed,
     dismissDraft: notUsed,
+    rewriteDraft: notUsed,
+    cancelDraft: notUsed,
     findStuck: notUsed,
     sentSince: notUsed,
     countDue: notUsed,

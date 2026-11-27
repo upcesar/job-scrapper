@@ -35,6 +35,8 @@ function fakeContacts() {
     findDrafts: notUsed,
     approveDraft: notUsed,
     dismissDraft: notUsed,
+    rewriteDraft: notUsed,
+    cancelDraft: notUsed,
     findStuck: notUsed,
     sentSince: notUsed,
     countDue: notUsed,

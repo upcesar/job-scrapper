@@ -39,6 +39,8 @@ function fakeRepo(drafts: Draft[]) {
       if (content.to === "taken@x.io") throw new Error("Address taken@x.io already belongs to contact #9.");
       approved.push([id, content, at]);
     },
+    rewriteDraft: notUsed,
+    cancelDraft: notUsed,
     async dismissDraft(id, status, at) {
       dismissed.push([id, status, at]);
     },
