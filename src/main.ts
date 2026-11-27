@@ -174,6 +174,7 @@ try {
       await new PrepareDrafts(
         contacts,
         repository,
+        constraints,
         new FileProfileSource(),
         writer,
         newLogger("drafts"),

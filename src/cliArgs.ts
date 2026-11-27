@@ -111,7 +111,7 @@ Contacts
 
 Drafts (need .env)
   pnpm start --test-llm                    send the AI a greeting, to check LLM_PROVIDER, LLM_MODEL and LLM_API_KEY
-  pnpm start --prepare                     sync contacts, then have the AI draft an e-mail for each new one
+  pnpm start --prepare                     sync contacts, draft new e-mails and refresh unsent drafts
   pnpm start --review                      approve, edit, skip or never each draft
   pnpm start --approve-all                 approve every draft as written (drafts with warnings stay for --review)
 
