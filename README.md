@@ -1,6 +1,6 @@
 # job-scrapper
 
-A small TypeScript tool that opens a LinkedIn **content (posts) search** for a set of keywords in a headless Chromium browser driven by [Playwright](https://playwright.dev). It scrolls through the results, extracts each post (author, headline, text, date, counts, links) and saves the new **job offers** to a local SQLite database, discarding duplicates and posts that aren't job offers.
+A small TypeScript tool that opens a LinkedIn **content (posts) search** for a set of keywords in a headless Chromium browser driven by [Playwright](https://playwright.dev). It scrolls through the results, extracts each post (author, headline, text, date, counts, links) and saves the new **remote job offers** to a local SQLite database, discarding duplicates, posts that aren't job offers and offers that aren't remote.
 
 ## Quick start
 
@@ -16,6 +16,9 @@ pnpm start --headed               # visible window, needed to sign in
 pnpm start --remove-duplicates    # delete stored copies of the same post, keeping the earliest
 pnpm start --remove-non-job-offers  # delete stored posts the job-offer rule rejects
 pnpm start --reclassify           # re-apply the job-offer rule to the stored flags
+pnpm start --constraints          # the phrases that mark a post as not remote
+pnpm start --constraint-add "<phrase>"       # block posts that hold this phrase
+pnpm start --constraint-set <id> on|off      # turn one on or off
 pnpm start --sync-contacts        # one contact per e-mail address in the saved offers
 pnpm start --contacts [status]    # list contacts, optionally only one status
 pnpm start --contact <id|email>   # one contact, by id or e-mail: its posts and status history
@@ -23,7 +26,7 @@ pnpm start --contact <id|email> --posts   # that contact's posts as a table (pos
 pnpm start --post <id>            # one post in detail: author, date, contacts and the full text
 pnpm start --mark <id|email> <status> ["note"]  # change a contact's status
 pnpm start --test-llm             # send the AI a greeting, to check the LLM settings (costs a fraction of a cent)
-pnpm start --prepare              # sync contacts, then have the AI draft an e-mail for each new one (needs .env)
+pnpm start --prepare              # sync contacts, draft new e-mails and refresh unsent drafts (needs .env)
 pnpm start --review               # approve / edit / skip / never / quit each draft
 pnpm start --approve-all          # approve every draft as written; drafts with warnings stay for --review
 pnpm start --test-email <address>  # one test e-mail to yourself, to check SPF, DKIM and DMARC
@@ -38,7 +41,7 @@ Each run does **one** command. Passing two (e.g. `--sync-contacts --contacts`), 
 
 **First run:** sign in with `pnpm start --headed`. Log in in the opened window; the script waits and continues once you reach the search results. The session is saved in `.browser-profile/`, so later headless runs stay signed in. A headless run that hits the login wall stops with an error telling you to do this.
 
-Each run scrolls up to 10 times (about 2.5 s apart), logs how many posts were found, discarded as not job offers, saved and skipped as duplicates, then closes the browser. Posts are stored in `data/posts.db`.
+Each run scrolls up to 10 times (about 2.5 s apart), logs how many posts were found, discarded as not job offers or not remote, saved and skipped as duplicates, then closes the browser. Posts are stored in `data/posts.db`.
 
 A post counts as a duplicate, and is not stored, when it has the same LinkedIn id as a stored post, the same opening text, or at least 80% of its wording in common with one (reworded reposts and reshares). See [spec 005](specs/005-near-duplicates/spec.md).
 
@@ -59,6 +62,29 @@ After changing the dictionary in `src/domain/jobOfferRules.ts`:
 1. Run `pnpm check:classifier data/labelled-posts.db` to compare the rule with your hand labels in `data/labels.json` (`{ "jobOffer": [ids], "notJobOffer": [ids] }`, local only). It lists every false positive and missed offer. Use the labelled snapshot, because the live database no longer holds the rejected posts, so it can't show missed offers.
 2. Run `pnpm sql sql/job-offers.sql data/labelled-posts.db`. This is the verification query: the same rule written in plain SQL, kept as an independent reference. It should still return the 91 labelled offers. If you changed the rule on purpose, update the query to match.
 3. Run `pnpm start --reclassify` to update the stored signals, and `pnpm start --remove-non-job-offers` to delete posts the new rule rejects.
+
+## Remote only
+
+Only offers that can be done fully remotely are captured and e-mailed ([spec 017](specs/017-remote-only-tailored-drafts/spec.md)). A job offer counts as remote when:
+
+- its text, hashtags aside, says so: remote, remotely, work from home, WFH, home office, or the Portuguese and Spanish words (remoto, remota, teletrabalho, teletrabajo). A remote *interview* doesn't count;
+- and it holds none of the active **blocking phrases**, such as `90% remote`, `occasional on-site` or `days remote`.
+
+So "remote or hybrid" counts, while on-site, hybrid-only, mostly remote and silent posts don't. A remote role limited to another country (for example "Remote – India") still counts; block it with a phrase if you want to.
+
+Capture doesn't save the others and logs `Post discarded: not remote` with the reason. Stored posts are never deleted for this; `--prepare` just doesn't write to them.
+
+### Blocking phrases
+
+The phrases live in the `constraints` table. Some come with the app (`seed`), you can add your own (`user`), and the AI adds them as it goes (`ai`): while drafting it checks each post, and when one isn't remote it writes no e-mail and records the words that show it.
+
+```bash
+pnpm start --constraints                      # id, on/off, source, source post, date, phrase, note
+pnpm start --constraint-add "client site only"
+pnpm start --constraint-set 16 off            # or on
+```
+
+An AI phrase is switched on at once only if it is copied from the post, has 2 to 8 words and at most 60 characters, holds no e-mail address, isn't part of a remote statement (such as "fully remote") and appears in no post the AI judged remote. Otherwise it is stored **off**, with the reason, for you to look at. Check the list from time to time: turning a wrong phrase off also lets the posts it blocked be judged again. A phrase you turned off is never switched back on by the AI.
 
 ## Contacts
 
@@ -136,13 +162,23 @@ Keep the five headings: `## Skills`, `## Experience`, `## Problems I solve`, `##
 
 ## Drafts and review
 
-`pnpm start --prepare` syncs the contacts, then sends each **new** contact's post (its text and author name) together with your profile and resume PDF to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. Each draft:
+`pnpm start --prepare` syncs the contacts, then sends a remote offer's post (its text and author name) together with your profile and resume PDF to the AI and saves the reply as a draft. The recruiter's e-mail address is never sent. The AI first judges whether the role is fully remote, lists the post's key needs and the resume work that answers them, and then writes.
 
+It handles two groups:
+
+- **Unsent drafts**, first. A draft is written again only when something it was written from changed: the post, the writing instructions, your profile, resume or signature (changing the AI model alone doesn't count). Otherwise it is kept, at no cost. A draft whose contact no longer has a qualifying post is cancelled, and the contact goes back to `new`.
+- **New contacts.** The checks in [spec 015](specs/015-no-repeat-outreach/spec.md) still skip a mailbox or company already written to.
+
+A post reaches the AI only if it is a job offer, passes the [remote rule](#remote-only) and wasn't judged not remote before. Approved e-mails are never rewritten. Each draft:
+
+- says, in its own words, that you have been working 100% remotely and successfully with a client, based on your resume;
 - is written in the post's language (English, Portuguese or Spanish, detected when the post was saved; unclear posts count as English);
 - is checked for anything that reads as machine-written or breaks a rule: emojis, dashes, curly quotes, Markdown, `[placeholders]`, stock phrases, pay or visa talk, the city when the post doesn't care about time zones, a body outside 60–150 words or a subject over 60 characters. A draft that fails gets one retry with the problems listed; if it still fails, it is kept with **warnings** for you to fix in review;
-- costs about 0.05 cents with Claude Haiku (the totals are logged as `inputTokens` and `outputTokens`).
+- costs a fraction of a cent with Claude Haiku (the totals are logged as `inputTokens` and `outputTokens`).
 
-An AI error (no credit, a refusal, a network problem) stops the run; the drafts already written are kept, and running `--prepare` again continues with the rest.
+The `Drafts prepared` line counts: `drafted`, `rewritten`, `cancelled`, `unchanged` (kept without a call), `withWarnings`, `withoutPost`, `skippedRepeat`, `blockedByRule` (posts not sent to the AI), `notRemote` (rejected by the AI), `phrasesAdded` and the tokens.
+
+An AI error (no credit, a refusal, a network problem) stops the run; what is already written is kept, drafts not yet rewritten keep their old text, and running `--prepare` again continues with the rest.
 
 `pnpm start --review` shows each draft and asks what to do with it. The screen has the address, name and language, then each post's link (or id) with its full text, a separation line, and the warnings, subject and body ([spec 016](specs/016-review-post-description/spec.md)):
 
@@ -190,7 +226,7 @@ Every step is logged to **stderr** as one line: time, level, scope and `key=valu
 2026-11-17T23:14:35.901Z INFO  [main] Capture finished found=72 notJobOffers=38 saved=0 duplicates=34 durationMs=30998
 ```
 
-Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. The default level already logs every post read during capture (saved, duplicate or discarded) with only its owner, date and first four words and, in `--prepare`, a `Drafting e-mail` line before each AI call and a `Draft written` line after it (subject, tokens, whether it needed a rewrite). `debug` adds per-scroll counts and error stack traces.
+Set `LOG_LEVEL` to `debug`, `info` (default), `warn` or `error`. The default level already logs every post read during capture (saved, duplicate, `Post discarded: not a job offer` or `Post discarded: not remote`) with only its owner, date and first four words and, in `--prepare`, a `Drafting e-mail` line before each AI call and a `Draft written` or `Draft rewritten` line after it (subject, tokens, whether it needed a second try), plus `Post not sent to the AI`, `Post judged not remote`, `Phrase added` and `Draft cancelled`. `debug` adds per-scroll counts, unchanged drafts, the AI's reading of each post and error stack traces.
 
 ```powershell
 $env:LOG_LEVEL = "debug"; pnpm start     # PowerShell
@@ -236,11 +272,17 @@ src/
     messageText.ts                 The To:/Subject:/body text used when editing a draft
     formatDraftReview.ts           The --review screen: the post's text, then the draft
     sending.ts                     Retry backoff, send caps, the pause between e-mails, Message-IDs
+    remoteWork.ts                  The remote rule and phrase matching (word lists in remoteRules.ts)
+    learnedPhrase.ts               Whether a blocking phrase from the AI may take effect
+    draftFingerprint.ts            What a draft was written from, so unchanged drafts are kept
+    formatConstraints.ts           The --constraints table
   application/
-    CapturePosts.ts                Use case: search, collect posts, save the new ones
+    CapturePosts.ts                Use case: search, collect posts, save the new remote offers
+    ManageConstraints.ts           Use case: list, add and switch the blocking phrases
+    ConstraintRepository.ts        Port: where the blocking phrases are stored
     SyncContacts.ts                Use case: one contact per address in the saved offers
     MarkContact.ts                 Use case: change a contact's status
-    PrepareDrafts.ts               Use case: an AI-written draft for every new contact
+    PrepareDrafts.ts               Use case: draft new contacts, rewrite or cancel unsent drafts
     ReviewDrafts.ts                Use case: approve, edit, skip or block each draft
     SendOutbox.ts                  Use case: send the due e-mails within the caps, with retries
     SendTestEmail.ts               Use case: one test e-mail to check the mailbox setup
@@ -272,6 +314,7 @@ src/
       database.ts                  Opens the SQLite file, applies prisma/migrations, returns the Prisma client
       PrismaPostRepository.ts      Prisma implementation of PostRepository (FTS5 search via raw SQL, list all, duplicate cleanup)
       PrismaContactRepository.ts   Prisma implementation of ContactRepository, incl. the outbox (same database file)
+      PrismaConstraintRepository.ts  Prisma implementation of ConstraintRepository (same database file)
 prisma/
   schema.prisma                    The data model (same tables and columns as before Prisma)
   migrations/                      SQL migrations, incl. the FTS5 table and trigger Prisma can't model
