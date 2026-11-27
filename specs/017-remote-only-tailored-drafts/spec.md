@@ -1,6 +1,6 @@
 # 017 – Remote-only offers and e-mails tailored to each post
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-11-27
 - **Builds on:** [../007-store-only-job-offers/spec.md](../007-store-only-job-offers/spec.md) (capture), [../009-ai-drafts/spec.md](../009-ai-drafts/spec.md) (`--prepare`), [../011-resume-grounded-drafts/spec.md](../011-resume-grounded-drafts/spec.md) (the prompt) and [../015-no-repeat-outreach/spec.md](../015-no-repeat-outreach/spec.md) (repeat checks).
 
@@ -103,20 +103,20 @@ Only job offers that can be done fully remotely are captured and e-mailed. A key
 - **FR-28:** The README describes the remote rule, the constraints commands and re-drafting.
 
 ## Acceptance criteria
-- [ ] Unit tests cover the scenarios' wordings, hashtag-only remote, remote interview only, "hybrid search" in a remote post, and each seed phrase.
-- [ ] Capture saves only remote job offers and reports `notRemote`, with no `.env` present.
-- [ ] With a writer that fails if called: a post blocked by a phrase, by a stored verdict or by having no remote mention causes no call, both for a new contact and for an unsent draft.
-- [ ] A phrase learned from one post stops a later post in the same run without a call.
-- [ ] Each condition in FR-14 has a test that leaves the phrase off.
-- [ ] With a fake writer: a "not remote" verdict writes no draft, stores the verdict, adds the row, and a second run makes no call for that post.
-- [ ] With a writer that fails if called: a second run over unchanged drafts makes no call.
-- [ ] A changed post, instruction, profile, resume or signature, or a missing fingerprint, causes one rewrite.
-- [ ] With a fake writer: a draft is rewritten in place; one with no qualifying post is cancelled and its contact is `new`; an error midway leaves the remaining drafts unchanged.
-- [ ] Turning off an `ai` row lets its post be judged again.
-- [ ] The system prompt has no sample sentence and asks for the needs, the facts and the remote-work sentence.
-- [ ] A database from before this change opens with the seed phrases and all posts not yet judged.
-- [ ] Real run, on a copy of the database and after the user approves the spend: every draft mentions remote work, no two drafts open with the same sentence, and each names a detail of its own post.
-- [ ] `pnpm test` and `pnpm typecheck` pass.
+- [x] Unit tests cover the scenarios' wordings, hashtag-only remote, remote interview only, "hybrid search" in a remote post, and each seed phrase.
+- [x] Capture saves only remote job offers and reports `notRemote`, with no `.env` present. (Checked by unit test and code path; no live LinkedIn capture was run.)
+- [x] With a writer that fails if called: a post blocked by a phrase, by a stored verdict or by having no remote mention causes no call, both for a new contact and for an unsent draft.
+- [x] A phrase learned from one post stops a later post in the same run without a call.
+- [x] Each condition in FR-14 has a test that leaves the phrase off.
+- [x] With a fake writer: a "not remote" verdict writes no draft, stores the verdict, adds the row, and a second run makes no call for that post.
+- [x] With a writer that fails if called: a second run over unchanged drafts makes no call.
+- [x] A changed post, instruction, profile, resume or signature, or a missing fingerprint, causes one rewrite.
+- [x] With a fake writer: a draft is rewritten in place; one with no qualifying post is cancelled and its contact is `new`; an error midway leaves the remaining drafts unchanged.
+- [x] Turning off an `ai` row lets its post be judged again.
+- [x] The system prompt has no sample sentence and asks for the needs, the facts and the remote-work sentence.
+- [x] A database from before this change opens with the seed phrases and all posts not yet judged.
+- [x] Real run, on a copy of the database and after the user approves the spend: every draft mentions remote work, no two drafts open with the same sentence, and each names a detail of its own post.
+- [x] `pnpm test` and `pnpm typecheck` pass.
 
 ## Effect on current data
 Measured on 2026-11-27 with a rough version of the rule; real counts may differ.

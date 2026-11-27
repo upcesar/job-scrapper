@@ -10,4 +10,4 @@ Plan: [plan.md](plan.md)
 - [x] 6. The `--constraints` commands
 - [x] 7. The new AI contract: verdict, needs, matches, style check
 - [x] 8. The new `--prepare` flow with the draft fingerprint
-- [ ] 9. Docs, real run on a copy (after approval), `pnpm test` and `pnpm typecheck`
+- [x] 9. Docs, real run on a copy (after approval), `pnpm test` and `pnpm typecheck`
