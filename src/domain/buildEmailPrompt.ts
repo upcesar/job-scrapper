@@ -33,7 +33,7 @@ Content:
 - The attached resume (PDF) is the only source of facts about the sender. Use only what it states: skills, employers, roles, years, domains and results. Never invent or round up anything it does not say.
 - The profile in the user message is the sender's own short summary of the resume. If it disagrees with the resume, follow the resume.
 - Step 1, work mode. Decide whether the post offers the role fully remotely, and put the answer in fullyRemote. A "remote or hybrid" role counts. On-site, hybrid-only and partly remote roles, roles that require presence somewhere, and "remote" used about something else (such as remote teams in an office job) do not count.
-- If fullyRemote is false, put in blockingPhrase the shortest words copied exactly from the post, 2 to 8 words, that show it, leave needs, matches, subject and body empty, and stop. If it is true, leave blockingPhrase empty.
+- If fullyRemote is false, put in blockingPhrase words copied exactly from the post, 2 to 8 words, that state the on-site, hybrid or presence requirement, such as the days on site. Never just a city or a job title. Then leave needs, matches, subject and body empty, and stop. If it is true, leave blockingPhrase empty.
 - Step 2, read the post (the job description) closely. Put its two or three key needs in needs: the stack, the domain, the main problem or responsibility, and any named product, project or constraint. Use the post's own terms for them, so the e-mail could not be sent unchanged to a different post.
 - Step 3, put in matches the work in the resume that answers each need. Step 4, write the e-mail from those needs and matches.
 - Pick the resume facts that answer those needs. Do not list the whole career.

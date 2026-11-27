@@ -57,6 +57,11 @@ test("the system prompt states the rules", () => {
   }
 });
 
+test("the blocking phrase must state the requirement, not name a place or a job", () => {
+  assert.ok(buildEmailPrompt(input).system.includes("state the on-site, hybrid or presence requirement"));
+  assert.ok(buildEmailPrompt(input).system.includes("Never just a city or a job title"));
+});
+
 test("the system prompt has no sample sentence to copy", () => {
   const { system } = buildEmailPrompt(input);
   for (const part of ["Ascensus", "Example of the pattern", "directly relevant"]) assert.ok(!system.includes(part), part);

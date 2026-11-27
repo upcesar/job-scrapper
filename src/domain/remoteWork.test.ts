@@ -62,3 +62,8 @@ test("remote-work words by language", () => {
   assert.equal(mentionsRemoteWork("Hago teletrabajo", "es"), true);
   assert.equal(mentionsRemoteWork("I work from Curitiba", "en"), false);
 });
+
+// From the final review: common remote wordings that capture would have thrown away.
+for (const body of ["Work from anywhere", "Telework position", "Vaga Homeoffice", "Trabajo desde casa"]) {
+  test(`remote: ${body}`, () => assert.deepEqual(eligibility(body), { remote: true }));
+}

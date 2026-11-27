@@ -70,7 +70,7 @@ Only job offers that can be done fully remotely are captured and e-mailed. A key
 ### AI check while drafting
 - **FR-10 (table first, to save tokens):** Before any AI call, for new contacts and unsent drafts alike, `--prepare` checks the post: it is a job offer, it passes FR-3 against the active phrases in the constraints table, and it has no earlier "not remote" verdict from the AI. A post that fails any of these is never sent to the AI. The log gives the reason, and the summary counts these posts as `blockedByRule`. The check reads the table as it is at that moment, so a phrase added earlier in the same run already applies.
 - **FR-10a:** On a "not remote" verdict the AI is told to leave the needs, facts, subject and body empty, so a rejected post costs few output tokens.
-- **FR-11:** The drafting reply holds, in this order: whether the post offers the role fully remotely; if not, the shortest words copied from the post that show it; the post's two or three key needs; the resume facts that answer them; the subject; the body. A "remote or hybrid" role counts as fully remote. On-site, hybrid-only, partly remote, local-presence roles, and "remote" used about something else do not.
+- **FR-11:** The drafting reply holds, in this order: whether the post offers the role fully remotely; if not, words copied from the post that state the on-site, hybrid or presence requirement (never just a place or a job title); the post's two or three key needs; the resume facts that answer them; the subject; the body. A "remote or hybrid" role counts as fully remote. On-site, hybrid-only, partly remote, local-presence roles, and "remote" used about something else do not.
 - **FR-12:** The verdict is stored on the post (remote, not remote, or not yet judged).
 - **FR-13:** On a "not remote" verdict no draft is written from that post, and the contact's next qualifying post is tried. The verdict adds an `ai` row, with an empty phrase if the AI gave none, unless FR-15 applies.
 - **FR-14:** The AI's phrase is added **active** when all of these hold, and **off**, with the reason in the note, when one fails:
@@ -78,9 +78,11 @@ Only job offers that can be done fully remotely are captured and e-mailed. A key
   - it has 2 to 8 words and at most 60 characters;
   - it holds no e-mail address;
   - it appears in no post the AI has judged remote;
-  - it is not part of "100% remote", "fully remote", "work from home", "location: remote" or "remote or hybrid".
+  - it is not part of "100% remote", "fully remote", "work from home", "work from anywhere", "location: remote" or "remote or hybrid";
+  - it does not start with "location" or "work location" (added after the code review);
+  - if it names remote or hybrid work, it also rules it out, with a negation, "occasional", "initially" or a percentage under 100 (added after the code review).
 - **FR-15:** A phrase already in the table is not added again, and a phrase the user turned off is never turned back on by the AI. A newly active phrase applies to the posts checked later in the same run.
-- **FR-16:** A style rewrite (spec 009) uses only the subject and body of the second reply. The first verdict stands.
+- **FR-16:** A style rewrite (spec 009) uses only the subject and body of the second reply. The first verdict stands. If the second subject or body is empty, the first e-mail is kept, with its warnings.
 
 ### Drafting and re-drafting
 - **FR-17:** `--prepare` first handles unsent drafts (contact `drafted`, outbox row `draft`), then `new` contacts.

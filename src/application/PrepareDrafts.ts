@@ -202,8 +202,9 @@ export class PrepareDrafts {
     if (problems.length > 0) {
       this.logger.info("Draft broke style rules, asking for a rewrite", { contactId: stored.id, problems: problems.join("; ") });
       retried = true;
-      // Only the new subject and body count; the first verdict on the post stands.
-      email = await write(withRetryProblems(prompt, problems));
+      const second = await write(withRetryProblems(prompt, problems));
+      // Only the new subject and body count; the first verdict on the post stands. An empty one is no e-mail.
+      if (second.subject && second.body) email = second;
       problems = checkEmailStyle(email, context);
     }
 

@@ -734,3 +734,20 @@ test("a style rewrite's verdict is ignored", async () => {
   assert.equal(contacts.drafts.length, 1);
   assert.deepEqual(constraints.added, []);
 });
+
+for (const empty of [{ subject: "", body: "" }, { subject: "S", body: "" }, { subject: "", body: "B" }]) {
+  test(`a style rewrite that comes back empty keeps the first e-mail (${JSON.stringify(empty)})`, async () => {
+    const { prepare, contacts } = run({
+      contacts: [contact(1, "a@acme.io", [1])],
+      posts: [englishPost(1)],
+      replies: [dashed, { ...good, fullyRemote: false, ...empty }],
+    });
+
+    await prepare.execute();
+
+    const [, content, meta] = contacts.drafts[0]!;
+    assert.equal(content.subject, dashed.subject);
+    assert.ok(content.body.startsWith(dashed.body));
+    assert.equal(meta.warnings.length, 1);
+  });
+}

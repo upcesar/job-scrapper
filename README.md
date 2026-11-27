@@ -84,7 +84,9 @@ pnpm start --constraint-add "client site only"
 pnpm start --constraint-set 16 off            # or on
 ```
 
-An AI phrase is switched on at once only if it is copied from the post, has 2 to 8 words and at most 60 characters, holds no e-mail address, isn't part of a remote statement (such as "fully remote") and appears in no post the AI judged remote. Otherwise it is stored **off**, with the reason, for you to look at. Check the list from time to time: turning a wrong phrase off also lets the posts it blocked be judged again. A phrase you turned off is never switched back on by the AI.
+An AI phrase is switched on at once only if it is copied from the post, has 2 to 8 words and at most 60 characters, holds no e-mail address, isn't part of a remote statement (such as "fully remote"), appears in no post the AI judged remote, doesn't start with "location", and, when it names remote or hybrid work, also rules it out ("not a remote position", "40% remote"). Otherwise it is stored **off**, with the reason, for you to look at.
+
+Check the list from time to time, because capture never stores the posts a phrase blocks. Turning a wrong phrase off lets the stored posts it blocked be judged again; a post capture already discarded comes back only if a later capture finds it. A phrase you turned off is never switched back on by the AI.
 
 ## Contacts
 
