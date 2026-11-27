@@ -120,3 +120,9 @@ test("--post is its own command, distinct from the --posts modifier", () => {
   assert.throws(() => pickCommand(["--post", "5", "--contact", "3"]), { message: /one command per run/i });
   assert.throws(() => pickCommand(["--post", "5", "--posts"]), { message: "Usage: pnpm start --contact <id|email> --posts" });
 });
+
+test("the constraint commands are commands", () => {
+  assert.equal(pickCommand(["--constraints"]), "--constraints");
+  assert.equal(pickCommand(["--constraint-add", "5 days onsite"]), "--constraint-add");
+  assert.equal(pickCommand(["--constraint-set", "3", "off"]), "--constraint-set");
+});

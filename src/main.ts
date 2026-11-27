@@ -10,7 +10,19 @@ import { ReviewDrafts } from "./application/ReviewDrafts.js";
 import { SendOutbox } from "./application/SendOutbox.js";
 import { SendTestEmail } from "./application/SendTestEmail.js";
 import { SyncContacts } from "./application/SyncContacts.js";
-import { argAfter, HELP_TEXT, parseContactRef, pickCommand, POST_USAGE, wantsHelp, withoutSeparator } from "./cliArgs.js";
+import {
+  argAfter,
+  CONSTRAINT_ADD_USAGE,
+  CONSTRAINT_SET_USAGE,
+  HELP_TEXT,
+  parseContactRef,
+  pickCommand,
+  POST_USAGE,
+  wantsHelp,
+  withoutSeparator,
+} from "./cliArgs.js";
+import { ManageConstraints } from "./application/ManageConstraints.js";
+import { formatConstraints } from "./domain/formatConstraints.js";
 import { formatContactPosts } from "./domain/formatContactPosts.js";
 import { formatPostDetail } from "./domain/formatPostDetail.js";
 import type { Post } from "./domain/Post.js";
@@ -237,6 +249,24 @@ try {
       const ping = await createEmailWriter(config).ping("Hello! Reply with one short sentence.");
       console.log(`${config.provider} ${config.model} replied: ${ping.reply || "(empty reply)"}`);
       console.log(`Tokens: ${ping.inputTokens} in, ${ping.outputTokens} out.`);
+      break;
+    }
+    case "--constraints":
+      console.log(formatConstraints(await new ManageConstraints(constraints, repository).list()));
+      break;
+    case "--constraint-add": {
+      const phrase = argAfter(args, "--constraint-add");
+      if (phrase === undefined) throw new Error(CONSTRAINT_ADD_USAGE);
+      console.log(`Added "${await new ManageConstraints(constraints, repository).add(phrase)}".`);
+      break;
+    }
+    case "--constraint-set": {
+      const id = parseId(argAfter(args, "--constraint-set"), CONSTRAINT_SET_USAGE);
+      const state = argAfter(args, "--constraint-set", 2);
+      if (state !== "on" && state !== "off") throw new Error(CONSTRAINT_SET_USAGE);
+      const result = await new ManageConstraints(constraints, repository).set(id, state === "on");
+      const again = state === "off" ? ` ${result.cleared} post(s) will be judged again.` : "";
+      console.log(`Constraint ${id} ("${result.phrase}") is ${state}.${again}`);
       break;
     }
     case null:

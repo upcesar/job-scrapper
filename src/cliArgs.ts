@@ -17,6 +17,9 @@ export const COMMAND_FLAGS = [
   "--outbox-resolve",
   "--test-email",
   "--test-llm",
+  "--constraints",
+  "--constraint-add",
+  "--constraint-set",
 ] as const;
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
@@ -68,6 +71,9 @@ export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
 export const POST_USAGE = "Usage: pnpm start --post <id>";
 export const CONTACT_POSTS_USAGE = "Usage: pnpm start --contact <id|email> --posts";
 
+export const CONSTRAINT_ADD_USAGE = 'Usage: pnpm start --constraint-add "<phrase>"';
+export const CONSTRAINT_SET_USAGE = "Usage: pnpm start --constraint-set <id> on|off";
+
 /** What `--contact` or `--mark` was given: a whole number is an id, text with an "@" is an address (trimmed, lower-case, like stored ones). */
 export function parseContactRef(value: string | undefined, usage: string = CONTACT_USAGE): { id: number } | { email: string } {
   const text = value?.trim() ?? "";
@@ -90,8 +96,13 @@ Stored posts
   pnpm start --remove-non-job-offers       delete posts the job-offer rule rejects
   pnpm start --reclassify                  re-apply the job-offer rule to the stored posts
 
+Constraints (phrases that mark a post as not remote)
+  pnpm start --constraints                 list them, with where each came from
+  pnpm start --constraint-add "<phrase>"   block posts that hold this phrase
+  pnpm start --constraint-set <id> on|off  turn one on or off; off lets its posts be judged again
+
 Contacts
-  pnpm start --sync-contacts               one contact per e-mail address in the saved offers
+  pnpm start --sync-contacts              one contact per e-mail address in the saved offers
   pnpm start --contacts [status]           list contacts, optionally only one status
   pnpm start --contact <id|email>          one contact, by id or e-mail address: its posts and status history
   pnpm start --contact <id|email> --posts  that contact's posts as a table: id, date and first words
