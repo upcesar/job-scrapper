@@ -29,7 +29,7 @@ const good: WrittenEmail = {
   needs: [],
   matches: [],
   subject: "Senior .NET role",
-  body: `${words(79)} remotely`,
+  body: `${words(78)} remotely successfully`,
   inputTokens: 1000,
   outputTokens: 200,
 };
@@ -221,7 +221,7 @@ function run(options: {
 
 test("drafts with the post's language and appends the signature", async () => {
   const portuguese = post(1, "Hiring: desenvolvedor .NET, remote. Estamos contratando, você vai trabalhar com nossa equipe. CV para JOBS@acme.io");
-  const reply = { ...good, body: `${words(79)} remoto` };
+  const reply = { ...good, body: `${words(78)} remoto sucesso` };
   const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [portuguese], replies: [reply] });
 
   await prepare.execute();

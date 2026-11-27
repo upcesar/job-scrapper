@@ -121,3 +121,18 @@ test("addresses in the post never reach the prompt", () => {
   assert.ok(!user.includes("@"));
   assert.ok(user.includes("Send your CV to (address removed) or (address removed) today."));
 });
+
+// From the first real run: drafts invented a requirement, moved a technology to the wrong employer and left one out.
+test("the system prompt keeps claims to what the post and the resume say", () => {
+  const { system } = buildEmailPrompt(input);
+  for (const part of [
+    "only when the post's own text says so",
+    "Never infer a requirement, a project or a problem from the job title",
+    "only where the resume lists it for that employer",
+    "Cover each main required skill",
+    "The sentence must say the work has been successful",
+    "instead of copying the resume's sentences",
+  ]) {
+    assert.ok(system.includes(part), `system prompt is missing: ${part}`);
+  }
+});

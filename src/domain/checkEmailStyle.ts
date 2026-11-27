@@ -1,5 +1,5 @@
 import type { Language } from "./detectLanguage.js";
-import { STOCK_PHRASES, VISA_WORDS } from "./emailStyleRules.js";
+import { STOCK_PHRASES, SUCCESS_WORDS, VISA_WORDS } from "./emailStyleRules.js";
 import { mentionsRemoteWork } from "./remoteWork.js";
 
 export interface StyleContext {
@@ -46,6 +46,17 @@ function wholeWords(phrases: readonly string[]): RegExp {
 
 const VISA = wholeWords(VISA_WORDS);
 const STOCK = STOCK_PHRASES.map((phrase) => ({ phrase, pattern: wholeWords([phrase]) }));
+/** A line break, or the space after ".", "!" or "?", so the dot in a name such as "Howdy.com" ends nothing. */
+const SENTENCE_END = /(?<=[.!?])\s+|\n+/;
+
+/** Whether one sentence says both that the work is remote and that it went well (spec 017). */
+function saysRemoteSuccess(body: string, language: Language): boolean {
+  const success = wholeWords(SUCCESS_WORDS[language]);
+  return body
+    .normalize("NFKC")
+    .split(SENTENCE_END)
+    .some((sentence) => mentionsRemoteWork(sentence, language) && success.test(sentence));
+}
 
 /** Problems in a draft (before the signature is added); empty when it passes. */
 export function checkEmailStyle(draft: { subject: string; body: string }, context: StyleContext): string[] {
@@ -66,7 +77,9 @@ export function checkEmailStyle(draft: { subject: string; body: string }, contex
     problems.push(`The subject has ${draft.subject.length} characters; keep it to ${MAX_SUBJECT} at most.`);
   }
 
-  if (!mentionsRemoteWork(draft.body, context.language)) problems.push("Say that you have been working 100% remotely with a client.");
+  if (!saysRemoteSuccess(draft.body, context.language)) {
+    problems.push("Say in one sentence that you have been working 100% remotely and successfully with a client.");
+  }
   if (MONEY.test(text)) problems.push("Do not mention pay or rates.");
   if (VISA.test(text)) problems.push("Do not mention visas, sponsorship or work permits.");
   const places = [context.city, context.country].filter((place) => place.trim() !== "");

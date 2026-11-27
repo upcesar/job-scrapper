@@ -1,3 +1,5 @@
+import type { Language } from "./detectLanguage.js";
+
 /**
  * Phrases that make an e-mail read as written by a template or an AI (spec 009).
  * Matched as whole words, any case; the problem message quotes them as written here.
@@ -31,3 +33,10 @@ export const VISA_WORDS: readonly string[] = [
   "autorização de trabalho",
   "permiso de trabajo",
 ];
+
+/** Words that say the remote work went well; one belongs in the sentence about it (spec 017). */
+export const SUCCESS_WORDS: Record<Language, readonly string[]> = {
+  en: ["successfully", "successful", "success"],
+  pt: ["sucesso", "êxito", "bem-sucedido", "bem-sucedida"],
+  es: ["éxito", "exitosamente", "exitoso", "exitosa", "satisfactoriamente"],
+};

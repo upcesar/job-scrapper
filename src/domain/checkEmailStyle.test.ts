@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { checkEmailStyle } from "./checkEmailStyle.js";
 
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
-const ok = { subject: "Senior .NET role at Acme", body: `${words(79)} remotely` };
+const ok = { subject: "Senior .NET role at Acme", body: `${words(78)} remotely successfully` };
 const ctx = { language: "en" as const, mayMentionLocation: false, city: "Lisbon", country: "Portugal" };
 const withBody = (extra: string) => ({ ...ok, body: `${ok.body} ${extra}` });
 
@@ -38,8 +38,8 @@ test("placeholders are flagged", () => {
 });
 
 test("a body outside 60 to 150 words is flagged", () => {
-  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(39)} remotely` }, ctx), ["The body has 40 words; keep it between 60 and 150."]);
-  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(169)} remotely` }, ctx), ["The body has 170 words; keep it between 60 and 150."]);
+  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(38)} remotely successfully` }, ctx), ["The body has 40 words; keep it between 60 and 150."]);
+  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(168)} remotely successfully` }, ctx), ["The body has 170 words; keep it between 60 and 150."]);
 });
 
 test("a subject over 60 characters is flagged", () => {
@@ -88,7 +88,28 @@ for (const money of ["$50k", "my hourly rate", "day rate", "rate: 500"]) {
   });
 }
 
-test("a body without a remote-work word is flagged, by language", () => {
-  assert.deepEqual(checkEmailStyle({ ...ok, body: words(80) }, ctx), ["Say that you have been working 100% remotely with a client."]);
-  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(80)} teletrabajo` }, { ...ctx, language: "es" }), []);
-});
+const REMOTE_PROBLEM = "Say in one sentence that you have been working 100% remotely and successfully with a client.";
+
+for (const [language, sentence] of [
+  ["en", "I have worked successfully with a client, 100% remotely."],
+  ["en", "My remote work with a client has been a success."],
+  ["en", "On my Howdy.com contract I work remotely and successfully."],
+  ["pt", "Trabalho de forma remota e com sucesso com um cliente."],
+  ["pt", "Tenho sido bem-sucedido em home office."],
+  ["es", "He trabajado en remoto con éxito con un cliente."],
+  ["es", "Hago teletrabajo satisfactoriamente."],
+] as const) {
+  test(`remote and successful in one sentence passes: ${sentence}`, () => {
+    assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(70)}.\n${sentence}` }, { ...ctx, language }), []);
+  });
+}
+
+for (const [name, body] of [
+  ["no remote word", `${words(80)}. I did it successfully.`],
+  ["no success word", `${words(80)}. I work 100% remotely with a client.`],
+  ["in two sentences", `${words(70)}. I work 100% remotely with a client. We shipped it successfully.`],
+] as const) {
+  test(`the remote-work sentence is asked for: ${name}`, () => {
+    assert.deepEqual(checkEmailStyle({ ...ok, body }, ctx), [REMOTE_PROBLEM]);
+  });
+}

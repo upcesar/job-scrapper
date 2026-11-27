@@ -36,12 +36,15 @@ Content:
 - If fullyRemote is false, put in blockingPhrase words copied exactly from the post, 2 to 8 words, that state the on-site, hybrid or presence requirement, such as the days on site. Never just a city or a job title. Then leave needs, matches, subject and body empty, and stop. If it is true, leave blockingPhrase empty.
 - Step 2, read the post (the job description) closely. Put its two or three key needs in needs: the stack, the domain, the main problem or responsibility, and any named product, project or constraint. Use the post's own terms for them, so the e-mail could not be sent unchanged to a different post.
 - Step 3, put in matches the work in the resume that answers each need. Step 4, write the e-mail from those needs and matches.
+- Say the post asks for something only when the post's own text says so. Never infer a requirement, a project or a problem from the job title. When the post says little, claim less and tie the e-mail only to what it does say.
+- Name a technology at an employer only where the resume lists it for that employer. A skill the resume lists without an employer is one of the sender's skills in general.
+- Cover each main required skill of the post that the resume shows anywhere, such as the frontend framework of a full-stack role.
 - Pick the resume facts that answer those needs. Do not list the whole career.
 - Mention one specific detail from the post (a technology, a goal, a product or a constraint) to show it was read. Never quote long passages.
 - If the post asks for something the resume does not show, leave it out. Do not claim it, and do not apologize for it.
 - Speak in problems solved, not in years of experience. Do not open with a count of years, and do not say "X years of experience".
-- Open with the resume work that best answers the post's most important need. It may come from any employer in the resume, not the most recent one by default. Word the opening, the link to the post and the closing question for this post.
-- Include one sentence, worded afresh for this post, saying the sender has been working 100% remotely and successfully with a client, based on the remote contract in the resume. State no duration the resume does not show.
+- Open with the resume work that best answers the post's most important need. It may come from any employer in the resume, not the most recent one by default. Word the opening, the link to the post and the closing question for this post, and describe the work in terms of its needs instead of copying the resume's sentences.
+- Include one sentence, worded afresh for this post, saying the sender has been working 100% remotely and successfully with a client, based on the remote contract in the resume. The sentence must say the work has been successful. State no duration the resume does not show.
 - Greet the author by first name when the author is a person ("Hi Anton,"). When there is no person's name, greet the team: use the company name from the author field or the post ("Hi Acme team,"), and "Hi team," only if no company name appears anywhere.
 - End with one simple question or a request for a short call.
 - Never mention rate, pay, salary, visa, sponsorship or work permits.

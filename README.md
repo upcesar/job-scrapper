@@ -173,7 +173,8 @@ It handles two groups:
 
 A post reaches the AI only if it is a job offer, passes the [remote rule](#remote-only) and wasn't judged not remote before. Approved e-mails are never rewritten. Each draft:
 
-- says, in its own words, that you have been working 100% remotely and successfully with a client, based on your resume;
+- says, in one sentence of its own words, that you have been working 100% remotely and successfully with a client, based on your resume;
+- should claim only what the post and your resume say. No check in code can tell, so read each draft in `--review`;
 - is written in the post's language (English, Portuguese or Spanish, detected when the post was saved; unclear posts count as English);
 - is checked for anything that reads as machine-written or breaks a rule: emojis, dashes, curly quotes, Markdown, `[placeholders]`, stock phrases, pay or visa talk, the city when the post doesn't care about time zones, a body outside 60–150 words or a subject over 60 characters. A draft that fails gets one retry with the problems listed; if it still fails, it is kept with **warnings** for you to fix in review;
 - costs a fraction of a cent with Claude Haiku (the totals are logged as `inputTokens` and `outputTokens`).

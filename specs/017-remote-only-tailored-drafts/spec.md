@@ -97,7 +97,8 @@ Only job offers that can be done fully remotely are captured and e-mailed. A key
 - **FR-23:** The example sentence about Ascensus is removed, and no other sample sentence replaces it.
 - **FR-24:** The e-mail opens with the resume work that best answers the post's most important need. It may come from any employer in the resume, not the most recent by default. The opening, the link to the post and the closing question are worded for that post.
 - **FR-25:** Each body has one sentence, in the post's language and in varied wording, saying the sender has been working 100% remotely and successfully with a client, based on the remote contract in the resume. It states no duration the resume does not support.
-- **FR-26:** The style check adds a problem when the body has no remote-work word in the post's language.
+- **FR-26:** The style check adds a problem when no sentence of the body has both a remote-work word and a success word in the post's language.
+- **FR-26a (added after the first real run):** The instructions also say: claim the post asks for something only when its text says so, never infer it from the job title, and claim less for a thin post; name a technology at an employer only where the resume lists it there; cover each main required skill of the post that the resume shows anywhere; describe the work in terms of the post's needs instead of copying the resume's sentences.
 - **FR-27:** All other rules of specs 009 and 011 still hold, including 60 to 150 words.
 - **FR-28:** The README describes the remote rule, the constraints commands and re-drafting.
 
