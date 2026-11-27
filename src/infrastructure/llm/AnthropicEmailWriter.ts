@@ -2,16 +2,26 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { EmailWriter, LlmPing, WrittenEmail } from "../../application/EmailWriter.js";
 import type { EmailPrompt } from "../../domain/buildEmailPrompt.js";
 
-/** Plenty for a 150-word e-mail in JSON; a reply that hits it is treated as cut off. */
-const MAX_TOKENS = 4000;
+/** Room for the model's thinking, its reading of the post and a 150-word e-mail; a reply that hits it is treated as cut off. */
+const MAX_TOKENS = 8000;
 /** A greeting needs a sentence at most; the cap keeps the check at a fraction of a cent. */
 const PING_MAX_TOKENS = 64;
 
+const TEXT_LIST = { type: "array", items: { type: "string" } };
+
+/** The order matters: the model writes the verdict and its reading of the post before the e-mail (spec 017). */
 const EMAIL_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["subject", "body"],
-  properties: { subject: { type: "string" }, body: { type: "string" } },
+  required: ["fullyRemote", "blockingPhrase", "needs", "matches", "subject", "body"],
+  properties: {
+    fullyRemote: { type: "boolean" },
+    blockingPhrase: { type: "string" },
+    needs: TEXT_LIST,
+    matches: TEXT_LIST,
+    subject: { type: "string" },
+    body: { type: "string" },
+  },
 };
 
 /** EmailWriter backed by the Claude API (spec 009). The only file that knows about Anthropic. */
@@ -27,7 +37,8 @@ export class AnthropicEmailWriter implements EmailWriter {
       max_tokens: MAX_TOKENS,
       system: prompt.system,
       messages: [{ role: "user", content: userContent(prompt) }],
-      output_config: { effort: "low", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
+      // Medium: each post has to be read closely, for its work mode and its needs (spec 017).
+      output_config: { effort: "medium", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
     });
 
     if (response.stop_reason === "refusal") throw new Error("The AI declined to write this e-mail.");
@@ -83,14 +94,25 @@ function userContent(prompt: EmailPrompt): string | Anthropic.ContentBlockParam[
   ];
 }
 
-function parseEmail(text: string): { subject: string; body: string } {
+type Reply = Omit<WrittenEmail, "inputTokens" | "outputTokens">;
+
+const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+
+function parseEmail(text: string): Reply {
   try {
-    const value = JSON.parse(text) as { subject?: unknown; body?: unknown };
-    if (typeof value.subject === "string" && typeof value.body === "string") {
-      return { subject: value.subject.trim(), body: value.body.trim() };
+    const { fullyRemote, blockingPhrase, needs, matches, subject, body } = JSON.parse(text) as Record<string, unknown>;
+    if (
+      typeof fullyRemote === "boolean" &&
+      typeof blockingPhrase === "string" &&
+      isTextList(needs) &&
+      isTextList(matches) &&
+      typeof subject === "string" &&
+      typeof body === "string"
+    ) {
+      return { fullyRemote, blockingPhrase: blockingPhrase.trim(), needs, matches, subject: subject.trim(), body: body.trim() };
     }
   } catch {
-    // Falls through to the error below.
+    // Not JSON, or not an object: falls through to the error below.
   }
   throw new Error("The AI replied in an unexpected format.");
 }

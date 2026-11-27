@@ -44,9 +44,22 @@ test("the system prompt states the rules", () => {
     '"subject"',
     '"body"',
     "JSON",
+    "fullyRemote",
+    "blockingPhrase",
+    '"needs"',
+    '"matches"',
+    "remote or hybrid",
+    "100% remotely",
+    "leave needs, matches, subject and body empty",
+    "any employer in the resume",
   ]) {
     assert.ok(system.includes(part), `system prompt is missing: ${part}`);
   }
+});
+
+test("the system prompt has no sample sentence to copy", () => {
+  const { system } = buildEmailPrompt(input);
+  for (const part of ["Ascensus", "Example of the pattern", "directly relevant"]) assert.ok(!system.includes(part), part);
 });
 
 test("the user message carries the post, the author and the profile", () => {

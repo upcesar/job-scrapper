@@ -1,6 +1,10 @@
+import type { Language } from "./detectLanguage.js";
 import { STOCK_PHRASES, VISA_WORDS } from "./emailStyleRules.js";
+import { mentionsRemoteWork } from "./remoteWork.js";
 
 export interface StyleContext {
+  /** The language the draft is written in. */
+  language: Language;
   /** True when the post cares about time zones, so naming the city and country is allowed. */
   mayMentionLocation: boolean;
   city: string;
@@ -62,6 +66,7 @@ export function checkEmailStyle(draft: { subject: string; body: string }, contex
     problems.push(`The subject has ${draft.subject.length} characters; keep it to ${MAX_SUBJECT} at most.`);
   }
 
+  if (!mentionsRemoteWork(draft.body, context.language)) problems.push("Say that you have been working 100% remotely with a client.");
   if (MONEY.test(text)) problems.push("Do not mention pay or rates.");
   if (VISA.test(text)) problems.push("Do not mention visas, sponsorship or work permits.");
   const places = [context.city, context.country].filter((place) => place.trim() !== "");

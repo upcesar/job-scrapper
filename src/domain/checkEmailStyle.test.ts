@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { checkEmailStyle } from "./checkEmailStyle.js";
 
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
-const ok = { subject: "Senior .NET role at Acme", body: words(80) };
-const ctx = { mayMentionLocation: false, city: "Lisbon", country: "Portugal" };
+const ok = { subject: "Senior .NET role at Acme", body: `${words(79)} remotely` };
+const ctx = { language: "en" as const, mayMentionLocation: false, city: "Lisbon", country: "Portugal" };
 const withBody = (extra: string) => ({ ...ok, body: `${ok.body} ${extra}` });
 
 test("a plain draft passes", () => {
@@ -38,8 +38,8 @@ test("placeholders are flagged", () => {
 });
 
 test("a body outside 60 to 150 words is flagged", () => {
-  assert.deepEqual(checkEmailStyle({ ...ok, body: words(40) }, ctx), ["The body has 40 words; keep it between 60 and 150."]);
-  assert.deepEqual(checkEmailStyle({ ...ok, body: words(170) }, ctx), ["The body has 170 words; keep it between 60 and 150."]);
+  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(39)} remotely` }, ctx), ["The body has 40 words; keep it between 60 and 150."]);
+  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(169)} remotely` }, ctx), ["The body has 170 words; keep it between 60 and 150."]);
 });
 
 test("a subject over 60 characters is flagged", () => {
@@ -87,3 +87,8 @@ for (const money of ["$50k", "my hourly rate", "day rate", "rate: 500"]) {
     assert.deepEqual(checkEmailStyle(withBody(money), ctx), ["Do not mention pay or rates."]);
   });
 }
+
+test("a body without a remote-work word is flagged, by language", () => {
+  assert.deepEqual(checkEmailStyle({ ...ok, body: words(80) }, ctx), ["Say that you have been working 100% remotely with a client."]);
+  assert.deepEqual(checkEmailStyle({ ...ok, body: `${words(80)} teletrabajo` }, { ...ctx, language: "es" }), []);
+});

@@ -87,7 +87,7 @@ export class PrepareDrafts {
     const mayMentionLocation = mentionsTimeZone(post.body);
     const language = post.language;
     const prompt = buildEmailPrompt({ postBody: post.body, authorName: post.authorName, language, profile, mayMentionLocation, resumePdf: this.resumePdf });
-    const context = { mayMentionLocation, city: profile.city, country: profile.country };
+    const context = { language, mayMentionLocation, city: profile.city, country: profile.country };
 
     this.logger.info("Drafting e-mail", {
       contactId: stored.id,

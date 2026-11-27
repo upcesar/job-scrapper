@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { AnthropicEmailWriter } from "./AnthropicEmailWriter.js";
 
 const prompt = { system: "Write plainly.", user: "Post: hiring" };
+const reply = { fullyRemote: true, blockingPhrase: "", needs: ["n"], matches: ["m"], subject: "S", body: "B" };
 
 /** A client whose messages.create records the request and answers with `reply` (or throws it). */
 function stubClient(reply: unknown) {
@@ -26,8 +27,8 @@ const response = (text: string, stop_reason = "end_turn") => ({
   usage: { input_tokens: 1200, output_tokens: 300 },
 });
 
-test("sends the prompt with JSON output and low effort", async () => {
-  const { client, requests } = stubClient(response('{"subject":"S","body":"B"}'));
+test("sends the prompt with JSON output and medium effort", async () => {
+  const { client, requests } = stubClient(response(JSON.stringify(reply)));
 
   await new AnthropicEmailWriter("m", client).write(prompt);
 
@@ -35,17 +36,17 @@ test("sends the prompt with JSON output and low effort", async () => {
   assert.equal(request?.model, "m");
   assert.equal(request?.system, prompt.system);
   assert.deepEqual(request?.messages, [{ role: "user", content: prompt.user }]);
-  assert.equal(request?.output_config.effort, "low");
+  assert.equal(request?.output_config.effort, "medium");
+  assert.equal(request?.max_tokens, 8000);
   assert.equal(request?.output_config.format.type, "json_schema");
-  assert.deepEqual(request?.output_config.format.schema.required, ["subject", "body"]);
+  assert.deepEqual(request?.output_config.format.schema.required, Object.keys(reply));
 });
 
-test("returns subject, body and token counts", async () => {
-  const { client } = stubClient(response('{"subject":"S","body":"B"}'));
+test("returns the verdict, the reading, the e-mail and token counts", async () => {
+  const { client } = stubClient(response(JSON.stringify(reply)));
 
   assert.deepEqual(await new AnthropicEmailWriter("m", client).write(prompt), {
-    subject: "S",
-    body: "B",
+    ...reply,
     inputTokens: 1200,
     outputTokens: 300,
   });
@@ -63,7 +64,10 @@ test("a cut-off reply is explained", async () => {
   await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), { message: "The AI's reply was cut off." });
 });
 
-for (const text of ["not json", '{"subject":1}', '{"subject":"S"}']) {
+const without = (field: string) => JSON.stringify({ ...reply, [field]: undefined });
+const broken = (fields: object) => JSON.stringify({ ...reply, ...fields });
+
+for (const text of ["not json", "null", broken({ subject: 1 }), without("body"), without("fullyRemote"), broken({ fullyRemote: "yes" }), broken({ needs: "n" }), broken({ matches: [1] })]) {
   test(`an unexpected reply is explained: ${text}`, async () => {
     const { client } = stubClient(response(text));
     await assert.rejects(new AnthropicEmailWriter("m", client).write(prompt), {
@@ -106,7 +110,7 @@ test("ping explains a rejected key", async () => {
 });
 
 test("the resume goes first as a cacheable PDF document, then the user text", async () => {
-  const { client, requests } = stubClient(response('{"subject":"S","body":"B"}'));
+  const { client, requests } = stubClient(response(JSON.stringify(reply)));
 
   await new AnthropicEmailWriter("m", client).write({ ...prompt, resumePdf: "JVBERg==" });
 

@@ -32,13 +32,16 @@ Goal: a reply that reads like a busy professional wrote it by hand, so the recru
 Content:
 - The attached resume (PDF) is the only source of facts about the sender. Use only what it states: skills, employers, roles, years, domains and results. Never invent or round up anything it does not say.
 - The profile in the user message is the sender's own short summary of the resume. If it disagrees with the resume, follow the resume.
-- Read the post (the job description) closely before writing. Find its two or three key needs: the stack, the domain, the main problem or responsibility, and any named product, project or constraint. Use the post's own terms for them, so the e-mail could not be sent unchanged to a different post.
+- Step 1, work mode. Decide whether the post offers the role fully remotely, and put the answer in fullyRemote. A "remote or hybrid" role counts. On-site, hybrid-only and partly remote roles, roles that require presence somewhere, and "remote" used about something else (such as remote teams in an office job) do not count.
+- If fullyRemote is false, put in blockingPhrase the shortest words copied exactly from the post, 2 to 8 words, that show it, leave needs, matches, subject and body empty, and stop. If it is true, leave blockingPhrase empty.
+- Step 2, read the post (the job description) closely. Put its two or three key needs in needs: the stack, the domain, the main problem or responsibility, and any named product, project or constraint. Use the post's own terms for them, so the e-mail could not be sent unchanged to a different post.
+- Step 3, put in matches the work in the resume that answers each need. Step 4, write the e-mail from those needs and matches.
 - Pick the resume facts that answer those needs. Do not list the whole career.
 - Mention one specific detail from the post (a technology, a goal, a product or a constraint) to show it was read. Never quote long passages.
 - If the post asks for something the resume does not show, leave it out. Do not claim it, and do not apologize for it.
 - Speak in problems solved, not in years of experience. Do not open with a count of years, and do not say "X years of experience".
-- Open with one concrete piece of work from the resume: the employer, what the system does, its scale and the regulated or technical constraints it handles. Then say in one sentence why that combination is directly relevant to what the post asks for. Add one more matching fact if it helps.
-- Example of the pattern, to imitate in structure but not copy: "At Ascensus, I build event-driven .NET microservices for a retirement savings platform handling millions of daily account and transaction operations, including tax-reporting workflows designed for IRS compliance and auditability. This combination of backend engineering and regulated financial systems is directly relevant to the role you describe." Use facts from the resume that fit this post; never reuse the example's facts when the post does not call for them.
+- Open with the resume work that best answers the post's most important need. It may come from any employer in the resume, not the most recent one by default. Word the opening, the link to the post and the closing question for this post.
+- Include one sentence, worded afresh for this post, saying the sender has been working 100% remotely and successfully with a client, based on the remote contract in the resume. State no duration the resume does not show.
 - Greet the author by first name when the author is a person ("Hi Anton,"). When there is no person's name, greet the team: use the company name from the author field or the post ("Hi Acme team,"), and "Hi team," only if no company name appears anywhere.
 - End with one simple question or a request for a short call.
 - Never mention rate, pay, salary, visa, sponsorship or work permits.
@@ -52,7 +55,7 @@ Style:
 - Short, direct sentences. No stock openers such as "I hope this email finds you well" or "I came across your post", and no words like thrilled, passionate or leverage.
 - Do not add a signature or a sign-off name. The sender's signature is added afterwards.
 
-Reply with JSON only, in this shape: {"subject": "...", "body": "..."}. Use \\n for line breaks inside the body.`;
+Reply with JSON only, in this shape: {"fullyRemote": true, "blockingPhrase": "", "needs": ["..."], "matches": ["..."], "subject": "...", "body": "..."}. Use \\n for line breaks inside the body.`;
 
 export function buildEmailPrompt(input: EmailPromptInput): EmailPrompt {
   const { profile } = input;

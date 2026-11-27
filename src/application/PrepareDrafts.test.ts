@@ -22,8 +22,17 @@ const profileText = [
 ].join("\n\n");
 
 const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
-const good: WrittenEmail = { subject: "Senior .NET role", body: words(80), inputTokens: 1000, outputTokens: 200 };
-const dashed: WrittenEmail = { ...good, body: `${words(80)} — done` };
+const good: WrittenEmail = {
+  fullyRemote: true,
+  blockingPhrase: "",
+  needs: [],
+  matches: [],
+  subject: "Senior .NET role",
+  body: `${words(79)} remotely`,
+  inputTokens: 1000,
+  outputTokens: 200,
+};
+const dashed: WrittenEmail = { ...good, body: `${good.body} — done` };
 
 const notUsed = async (): Promise<never> => {
   throw new Error("not used");
@@ -141,12 +150,13 @@ function run(options: {
 
 test("drafts with the post's language and appends the signature", async () => {
   const portuguese = post(1, "Hiring: desenvolvedor .NET, remote. Estamos contratando, você vai trabalhar com nossa equipe. CV para JOBS@acme.io");
-  const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [portuguese], replies: [good] });
+  const reply = { ...good, body: `${words(79)} remoto` };
+  const { prepare, contacts, writer } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [portuguese], replies: [reply] });
 
   await prepare.execute();
 
   assert.deepEqual(contacts.drafts, [
-    [1, { to: "jobs@acme.io", subject: good.subject, body: `${good.body}\n\n${signature}` }, { language: "pt", warnings: [] }, now],
+    [1, { to: "jobs@acme.io", subject: reply.subject, body: `${reply.body}\n\n${signature}` }, { language: "pt", warnings: [] }, now],
   ]);
   assert.ok(writer.prompts[0]?.user.includes("Portuguese"));
   assert.ok(!writer.prompts[0]?.user.toLowerCase().includes("jobs@acme.io"));

@@ -1,6 +1,14 @@
 import type { EmailPrompt } from "../domain/buildEmailPrompt.js";
 
+/** One reply: the AI's verdict on the work mode and its reading of the post come before the e-mail (spec 017). */
 export interface WrittenEmail {
+  fullyRemote: boolean;
+  /** When not fully remote, the words of the post that show it; may be empty. */
+  blockingPhrase: string;
+  /** The post's key needs. */
+  needs: string[];
+  /** The resume facts that answer them. */
+  matches: string[];
   subject: string;
   body: string;
   inputTokens: number;
