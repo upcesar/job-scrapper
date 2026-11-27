@@ -4,6 +4,7 @@ import { Post } from "../domain/Post.js";
 import type { SearchQuery } from "../domain/SearchQuery.js";
 import { CapturePosts } from "./CapturePosts.js";
 import type { LogFields, Logger } from "./Logger.js";
+import type { ConstraintRepository } from "./ConstraintRepository.js";
 import type { PostRepository } from "./PostRepository.js";
 import type { SearchPage } from "./SearchPage.js";
 
@@ -73,26 +74,26 @@ test("opens the search with a validated query and saves the collected posts", as
   const { page, opened } = fakeSearchPage([post("a"), post("b")]);
   const repo = fakeRepository();
 
-  const summary = await new CapturePosts(page, repo, fakeLogger().logger).execute("  react remote ");
+  const summary = await new CapturePosts(page, repo, noPhrases, fakeLogger().logger).execute("  react remote ");
 
   assert.equal(opened[0]?.keywords, "react remote");
   assert.deepEqual(repo.saved.map((p) => p.externalId), ["a", "b"]);
-  assert.deepEqual(summary, { found: 2, notJobOffers: 0, saved: 2, duplicates: 0 });
+  assert.deepEqual(summary, { found: 2, notJobOffers: 0, notRemote: 0, saved: 2, duplicates: 0 });
 });
 
 test("counts posts the repository already has as duplicates", async () => {
   const repo = fakeRepository();
   await repo.save(post("a"));
 
-  const summary = await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, fakeLogger().logger).execute("react");
+  const summary = await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, noPhrases, fakeLogger().logger).execute("react");
 
-  assert.deepEqual(summary, { found: 2, notJobOffers: 0, saved: 1, duplicates: 1 });
+  assert.deepEqual(summary, { found: 2, notJobOffers: 0, notRemote: 0, saved: 1, duplicates: 1 });
 });
 
 test("does not open the page when keywords are empty", async () => {
   const { page, opened } = fakeSearchPage([]);
 
-  await assert.rejects(new CapturePosts(page, fakeRepository(), fakeLogger().logger).execute("   "));
+  await assert.rejects(new CapturePosts(page, fakeRepository(), noPhrases, fakeLogger().logger).execute("   "));
   assert.equal(opened.length, 0);
 });
 
@@ -101,7 +102,7 @@ test("logs each saved or duplicate post at info level", async () => {
   await repo.save(post("a"));
   const { logger, entries } = fakeLogger();
 
-  await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, logger).execute("react");
+  await new CapturePosts(fakeSearchPage([post("a"), post("b")]).page, repo, noPhrases, logger).execute("react");
 
   assert.deepEqual(
     entries.map((e) => [e.level, e.message]),
@@ -116,10 +117,10 @@ test("logs each saved or duplicate post at info level", async () => {
 test("discards posts that are not job offers, without saving them", async () => {
   const repo = fakeRepository();
 
-  const summary = await new CapturePosts(fakeSearchPage([post("a"), article("x")]).page, repo, fakeLogger().logger).execute("react");
+  const summary = await new CapturePosts(fakeSearchPage([post("a"), article("x")]).page, repo, noPhrases, fakeLogger().logger).execute("react");
 
   assert.deepEqual(repo.saved.map((p) => p.externalId), ["a"]);
-  assert.deepEqual(summary, { found: 2, notJobOffers: 1, saved: 1, duplicates: 0 });
+  assert.deepEqual(summary, { found: 2, notJobOffers: 1, notRemote: 0, saved: 1, duplicates: 0 });
 });
 
 test("logs every post with only its owner, date and first four words", async () => {
@@ -132,7 +133,7 @@ test("logs every post with only its owner, date and first four words", async () 
     postedAt: new Date("2026-11-20T10:00:00Z"),
   });
 
-  await new CapturePosts(fakeSearchPage([dated, article("x")]).page, fakeRepository(), logger).execute("react");
+  await new CapturePosts(fakeSearchPage([dated, article("x")]).page, fakeRepository(), noPhrases, logger).execute("react");
 
   const posts = entries.filter((e) => e.message.startsWith("Post "));
   assert.deepEqual(
@@ -141,5 +142,28 @@ test("logs every post with only its owner, date and first four words", async () 
       ["info", "Post saved", { author: "Jane Doe", postedAt: "2026-11-20", preview: "Hiring: .NET developer for..." }],
       ["info", "Post discarded: not a job offer", { author: null, postedAt: "unknown", preview: "Read every contract clause..." }],
     ],
+  );
+});
+
+const noPhrases = fakeConstraints([]);
+
+function fakeConstraints(phrases: string[]): ConstraintRepository {
+  return { findActivePhrases: async () => phrases } as unknown as ConstraintRepository;
+}
+
+test("discards offers that are not remote and says why", async () => {
+  const onsite = Post.create({ source: "linkedin", externalId: "o", body: "Hiring: .NET developer. Location: Onsite." });
+  const partly = Post.create({ source: "linkedin", externalId: "p", body: "Hiring: .NET developer. Location: 90% Remote." });
+  const repo = fakeRepository();
+  const { logger, entries } = fakeLogger();
+  const page = fakeSearchPage([post("a"), onsite, partly, article("x")]).page;
+
+  const summary = await new CapturePosts(page, repo, fakeConstraints(["90% remote"]), logger).execute("react");
+
+  assert.deepEqual(repo.saved.map((p) => p.externalId), ["a"]);
+  assert.deepEqual(summary, { found: 4, notJobOffers: 1, notRemote: 2, saved: 1, duplicates: 0 });
+  assert.deepEqual(
+    entries.filter((e) => e.message === "Post discarded: not remote").map((e) => e.fields?.reason),
+    ["no remote mention", 'blocked by "90% remote"'],
   );
 });

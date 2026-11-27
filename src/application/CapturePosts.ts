@@ -1,6 +1,8 @@
 import type { Post } from "../domain/Post.js";
 import { previewWords } from "../domain/previewWords.js";
+import { remoteEligibility } from "../domain/remoteWork.js";
 import { SearchQuery } from "../domain/SearchQuery.js";
+import type { ConstraintRepository } from "./ConstraintRepository.js";
 import type { Logger } from "./Logger.js";
 import type { PostRepository } from "./PostRepository.js";
 import type { SearchPage } from "./SearchPage.js";
@@ -9,6 +11,8 @@ export interface CaptureSummary {
   found: number;
   /** Discarded before saving (spec 007). */
   notJobOffers: number;
+  /** Job offers discarded because they are not remote (spec 017). */
+  notRemote: number;
   saved: number;
   duplicates: number;
 }
@@ -24,11 +28,12 @@ function describe(post: Post): { author: string | null; postedAt: string; previe
   };
 }
 
-/** Use case: search for the keywords and store every new job offer found. */
+/** Use case: search for the keywords and store every new remote job offer found. */
 export class CapturePosts {
   constructor(
     private readonly searchPage: SearchPage,
     private readonly posts: PostRepository,
+    private readonly constraints: ConstraintRepository,
     private readonly logger: Logger,
   ) {}
 
@@ -37,7 +42,9 @@ export class CapturePosts {
     const found = await this.searchPage.collectPosts();
     this.logger.info("Posts collected, checking each one", { found: found.length });
 
+    const phrases = await this.constraints.findActivePhrases();
     let notJobOffers = 0;
+    let notRemote = 0;
     let saved = 0;
     for (const post of found) {
       if (!post.jobOffer.isJobOffer) {
@@ -46,10 +53,17 @@ export class CapturePosts {
         continue;
       }
 
+      const eligibility = remoteEligibility(post.body, phrases);
+      if (!eligibility.remote) {
+        notRemote++;
+        this.logger.info("Post discarded: not remote", { ...describe(post), reason: eligibility.reason });
+        continue;
+      }
+
       const result = await this.posts.save(post);
       if (result === "saved") saved++;
       this.logger.info(result === "saved" ? "Post saved" : "Post duplicate", describe(post));
     }
-    return { found: found.length, notJobOffers, saved, duplicates: found.length - notJobOffers - saved };
+    return { found: found.length, notJobOffers, notRemote, saved, duplicates: found.length - notJobOffers - notRemote - saved };
   }
 }

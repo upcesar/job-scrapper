@@ -21,6 +21,7 @@ import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
 import { logFilePath, stderrAndFile } from "./infrastructure/logging/fileLog.js";
+import { PrismaConstraintRepository } from "./infrastructure/persistence/PrismaConstraintRepository.js";
 import { PrismaContactRepository } from "./infrastructure/persistence/PrismaContactRepository.js";
 import { openDatabase, type PrismaClient } from "./infrastructure/persistence/database.js";
 import { PrismaPostRepository } from "./infrastructure/persistence/PrismaPostRepository.js";
@@ -67,6 +68,7 @@ try {
   prisma = await openDatabase(DB_PATH);
   const repository = new PrismaPostRepository(prisma);
   const contacts = new PrismaContactRepository(prisma);
+  const constraints = new PrismaConstraintRepository(prisma);
 
   switch (command) {
     case "--remove-duplicates": {
@@ -238,7 +240,7 @@ try {
       break;
     }
     case null:
-      await capture(repository);
+      await capture(repository, constraints);
       break;
   }
 } catch (error) {
@@ -247,7 +249,7 @@ try {
   await prisma?.$disconnect();
 }
 
-async function capture(repository: PrismaPostRepository): Promise<void> {
+async function capture(repository: PrismaPostRepository, constraints: PrismaConstraintRepository): Promise<void> {
   const keywords = args.find((arg) => !arg.startsWith("--")) ?? ".NET contracts";
   const headless = !args.includes("--headed");
   const startedAt = Date.now();
@@ -257,7 +259,7 @@ async function capture(repository: PrismaPostRepository): Promise<void> {
   try {
     const page = context.pages()[0] ?? (await context.newPage());
     const searchPage = new LinkedInSearchPage(page, newLogger("linkedin"), { waitForLogin: !headless });
-    const summary = await new CapturePosts(searchPage, repository, newLogger("capture")).execute(keywords);
+    const summary = await new CapturePosts(searchPage, repository, constraints, newLogger("capture")).execute(keywords);
     logger.info("Capture finished", { ...summary, durationMs: Date.now() - startedAt });
   } finally {
     await context.close();
