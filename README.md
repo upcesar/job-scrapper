@@ -33,6 +33,7 @@ pnpm start --test-email <address>  # one test e-mail to yourself, to check SPF, 
 pnpm start --send                 # send the approved e-mails, paced and capped (see Sending)
 pnpm start --outbox               # what is waiting, stuck or failed
 pnpm start --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
+pnpm start --sent [--success|--failed]  # e-mails sent and failed, or only one kind
 pnpm outreach                     # prepare, review, then send
 pnpm start --help                 # list every command (also -h or ?)
 ```
@@ -217,6 +218,7 @@ INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hour
 - **Stuck e-mails.** If a run is killed mid-send, the e-mail is left `stuck`: it may or may not have gone out. `--send` reports it and leaves it alone. Look in the log of that run (`logs/<date>.txt`): an `E-mail sent outboxId=<id>` line means the server accepted it, so run `--outbox-resolve <id> sent`; no such line means it never went out, so `--outbox-resolve <id> retry` sends it again. (Mail sent over SMTP usually does not appear in the webmail's Sent folder, so don't rely on that.) When in doubt, choose `sent`: a missing e-mail can be resent, a duplicate can't be taken back. `retry` also re-queues a `failed` e-mail.
 - **Changing your mind.** `--mark <id> drafted` on a queued contact puts its e-mail back into review; any other move (e.g. `do_not_contact`) cancels it. An e-mail being sent can't be moved until it is settled.
 - `--outbox` lists what is waiting (`pending`), `stuck` and `failed`, with the attempts and the last error.
+- `--sent` lists the e-mails sent and failed, oldest first, then the totals; `--sent --success` or `--sent --failed` lists one kind only. Each line has the e-mail id, the time (UTC), the contact id, `success` or `failed`, the address and the subject, plus the last error when it failed. A failed line's time is when the e-mail was last due, because the failure time is not stored. `success` means the mail server accepted it: an e-mail that bounces afterwards still shows as `success` ([spec 018](specs/018-sent-emails/spec.md)).
 
 **On a timetable.** To send a batch every morning on Windows, create a Task Scheduler task that runs `pnpm start --send` in the project folder (Action: Start a program, `pnpm.exe` (its full path from `where pnpm`), arguments `start --send`, Start in: the project path). The caps still apply, so a task that runs more often than needed sends nothing extra.
 
@@ -279,6 +281,7 @@ src/
     learnedPhrase.ts               Whether a blocking phrase from the AI may take effect
     draftFingerprint.ts            What a draft was written from, so unchanged drafts are kept
     formatConstraints.ts           The --constraints table
+    formatSentList.ts              The --sent list
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new remote offers
     ManageConstraints.ts           Use case: list, add and switch the blocking phrases

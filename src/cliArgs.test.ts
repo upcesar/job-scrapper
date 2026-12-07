@@ -126,3 +126,24 @@ test("the constraint commands are commands", () => {
   assert.equal(pickCommand(["--constraint-add", "5 days onsite"]), "--constraint-add");
   assert.equal(pickCommand(["--constraint-set", "3", "off"]), "--constraint-set");
 });
+
+test("--sent takes --success or --failed (spec 018)", () => {
+  assert.equal(pickCommand(["--sent"]), "--sent");
+  assert.equal(pickCommand(["--sent", "--success"]), "--sent");
+  assert.equal(pickCommand(["--failed", "--sent"]), "--sent");
+  assert.throws(() => pickCommand(["--sent", "--outbox"]), { message: /one command per run/i });
+});
+
+test("misusing --sent or its modifiers prints the usage line (spec 018)", () => {
+  const usage = { message: "Usage: pnpm start --sent [--success|--failed]" };
+  for (const args of [
+    ["--sent", "--success", "--failed"],
+    ["--success"],
+    ["--failed"],
+    ["--outbox", "--failed"],
+    ["--sent", "success"],
+    ["--sent", "failed"],
+  ]) {
+    assert.throws(() => pickCommand(args), usage, args.join(" "));
+  }
+});

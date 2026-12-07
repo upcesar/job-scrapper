@@ -15,6 +15,7 @@ export const COMMAND_FLAGS = [
   "--send",
   "--outbox",
   "--outbox-resolve",
+  "--sent",
   "--test-email",
   "--test-llm",
   "--constraints",
@@ -25,7 +26,7 @@ export const COMMAND_FLAGS = [
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
 
 /** Flags that change how a run behaves without picking what it does. */
-const MODIFIER_FLAGS: readonly string[] = ["--headed", "--posts"];
+const MODIFIER_FLAGS: readonly string[] = ["--headed", "--posts", "--success", "--failed"];
 
 const isCommand = (arg: string): arg is CommandFlag => (COMMAND_FLAGS as readonly string[]).includes(arg);
 
@@ -44,6 +45,10 @@ export function pickCommand(args: readonly string[]): CommandFlag | null {
     );
   }
   if (args.includes("--posts") && commands[0] !== "--contact") throw new Error(CONTACT_POSTS_USAGE);
+  const filters = ["--success", "--failed"].filter((flag) => args.includes(flag));
+  // A bare word after --sent (e.g. `--sent failed`) would otherwise be ignored and list everything.
+  const badSent = commands[0] === "--sent" && (filters.length > 1 || args.some((arg) => !arg.startsWith("--")));
+  if (badSent || (filters.length > 0 && commands[0] !== "--sent")) throw new Error(SENT_USAGE);
   return commands[0] ?? null;
 }
 
@@ -69,6 +74,7 @@ export function wantsHelp(args: readonly string[]): boolean {
 
 export const CONTACT_USAGE = "Usage: pnpm start --contact <id|email>";
 export const POST_USAGE = "Usage: pnpm start --post <id>";
+export const SENT_USAGE = "Usage: pnpm start --sent [--success|--failed]";
 export const CONTACT_POSTS_USAGE = "Usage: pnpm start --contact <id|email> --posts";
 
 export const CONSTRAINT_ADD_USAGE = 'Usage: pnpm start --constraint-add "<phrase>"';
@@ -120,6 +126,7 @@ Sending (need .env)
   pnpm start --send                        send the approved e-mails, paced and capped
   pnpm start --outbox                      what is waiting, stuck or failed
   pnpm start --outbox-resolve <id> sent|retry  settle a stuck or failed e-mail
+  pnpm start --sent [--success|--failed]   e-mails sent and failed, or only one kind
   pnpm outreach                            prepare, review, then send
 
 Help

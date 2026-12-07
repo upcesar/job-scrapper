@@ -25,7 +25,7 @@ export function formatSentList(mails: readonly SentMail[], filter: SentFilter): 
 ```
 `OutboxRow` already has these fields, so it can be passed as is. `filter` only chooses the total and the empty message; the rows given are all printed.
 
-- [ ] **1.1 Write the failing tests** in `src/domain/formatSentList.test.ts`:
+- [x] **1.1 Write the failing tests** in `src/domain/formatSentList.test.ts`:
 
 ```ts
 import { test } from "node:test";
@@ -130,10 +130,10 @@ test("an emoji at the cut is kept whole", () => {
 });
 ```
 
-- [ ] **1.2 Run them and see them fail:** `pnpm exec tsx --test src/domain/formatSentList.test.ts`. Expected: FAIL, the module `formatSentList.js` is not found.
-- [ ] **1.3 Implement `formatSentList`** in `src/domain/formatSentList.ts`. Collapse whitespace runs in the subject and the error to one space. Cut the subject by code points (`Array.from`), not `slice` on the string. Trim the end of each line. The `unknown` cell is padded to 16, the width of a date and time.
-- [ ] **1.4 Run them again.** Expected: 11 tests pass.
-- [ ] **1.5 Commit:** `git add src/domain/formatSentList.ts src/domain/formatSentList.test.ts`, message `Format the list of sent and failed e-mails (spec 018)`.
+- [x] **1.2 Run them and see them fail:** `pnpm exec tsx --test src/domain/formatSentList.test.ts`. Expected: FAIL, the module `formatSentList.js` is not found.
+- [x] **1.3 Implement `formatSentList`** in `src/domain/formatSentList.ts`. Collapse whitespace runs in the subject and the error to one space. Cut the subject by code points (`Array.from`), not `slice` on the string. Trim the end of each line. The `unknown` cell is padded to 16, the width of a date and time.
+- [x] **1.4 Run them again.** Expected: 11 tests pass.
+- [x] **1.5 Commit:** `git add src/domain/formatSentList.ts src/domain/formatSentList.test.ts`, message `Format the list of sent and failed e-mails (spec 018)`.
 
 ## Task 2: The `--sent` command
 
@@ -143,7 +143,7 @@ test("an emoji at the cut is kept whole", () => {
 
 **Produces:** `export const SENT_USAGE = "Usage: pnpm start --sent [--success|--failed]";` in `src/cliArgs.ts`.
 
-- [ ] **2.1 Write the failing tests** at the end of `src/cliArgs.test.ts`:
+- [x] **2.1 Write the failing tests** at the end of `src/cliArgs.test.ts`:
 
 ```ts
 test("--sent takes --success or --failed (spec 018)", () => {
@@ -168,11 +168,11 @@ test("misusing --sent or its modifiers prints the usage line (spec 018)", () => 
 });
 ```
 
-- [ ] **2.2 Run them and see them fail:** `pnpm exec tsx --test src/cliArgs.test.ts`. Expected: FAIL with `Unknown option --sent.`
-- [ ] **2.3 Change `src/cliArgs.ts`:** add `--sent` to `COMMAND_FLAGS` after `--outbox-resolve`; add `--success` and `--failed` to `MODIFIER_FLAGS`; in `pickCommand`, throw `SENT_USAGE` when both modifiers are given, when either is given and the command is not `--sent`, or when the command is `--sent` and any argument does not start with `--`. Add to `HELP_TEXT` under the `--outbox-resolve` line: `pnpm start --sent [--success|--failed]` – `e-mails sent and failed, or only one kind`. The existing help test fails if a flag is missing from the help.
-- [ ] **2.4 Add `case "--sent":`** to the switch in `src/main.ts`, after `--outbox-resolve`. The filter is `failed` with `--failed`, `success` with `--success`, otherwise `all`; the statuses for `listOutbox` are `["failed"]`, `["sent"]` and `["sent", "failed"]`. Print `formatSentList(rows, filter)` with `console.log`, importing it from `./domain/formatSentList.js`.
-- [ ] **2.5 Run the checks:** `pnpm test` and `pnpm typecheck`. Expected: both pass.
-- [ ] **2.6 Check on the real database:** run the three forms. Expected: the totals match `SELECT status, COUNT(*) FROM outbox WHERE status IN ('sent','failed') GROUP BY status`, run with `pnpm sql` from a temporary file outside the repo.
-- [ ] **2.7 Update `README.md`:** add `pnpm start --sent [--success|--failed]` to the command list after `--outbox-resolve`; add a bullet after the `--outbox` one under "Send" describing the three forms, the columns, that times are UTC, that a failed row's time is when it was last due, and that a later bounce still shows as `success`; add `formatSentList.ts` (`The --sent list`) to the project layout under `domain/`.
-- [ ] **2.8 Mark it done:** set the status to `Implemented` in `spec.md` and in `specs/README.md`, and tick the acceptance criteria and these tasks.
-- [ ] **2.9 Commit** the files above and `specs/018-sent-emails/`, message `Add --sent to list sent and failed e-mails (spec 018)`.
+- [x] **2.2 Run them and see them fail:** `pnpm exec tsx --test src/cliArgs.test.ts`. Expected: FAIL with `Unknown option --sent.`
+- [x] **2.3 Change `src/cliArgs.ts`:** add `--sent` to `COMMAND_FLAGS` after `--outbox-resolve`; add `--success` and `--failed` to `MODIFIER_FLAGS`; in `pickCommand`, throw `SENT_USAGE` when both modifiers are given, when either is given and the command is not `--sent`, or when the command is `--sent` and any argument does not start with `--`. Add to `HELP_TEXT` under the `--outbox-resolve` line: `pnpm start --sent [--success|--failed]` – `e-mails sent and failed, or only one kind`. The existing help test fails if a flag is missing from the help.
+- [x] **2.4 Add `case "--sent":`** to the switch in `src/main.ts`, after `--outbox-resolve`. The filter is `failed` with `--failed`, `success` with `--success`, otherwise `all`; the statuses for `listOutbox` are `["failed"]`, `["sent"]` and `["sent", "failed"]`. Print `formatSentList(rows, filter)` with `console.log`, importing it from `./domain/formatSentList.js`.
+- [x] **2.5 Run the checks:** `pnpm test` and `pnpm typecheck`. Expected: both pass.
+- [x] **2.6 Check on the real database:** run the three forms. Expected: the totals match `SELECT status, COUNT(*) FROM outbox WHERE status IN ('sent','failed') GROUP BY status`, run with `pnpm sql` from a temporary file outside the repo.
+- [x] **2.7 Update `README.md`:** add `pnpm start --sent [--success|--failed]` to the command list after `--outbox-resolve`; add a bullet after the `--outbox` one under "Send" describing the three forms, the columns, that times are UTC, that a failed row's time is when it was last due, and that a later bounce still shows as `success`; add `formatSentList.ts` (`The --sent list`) to the project layout under `domain/`.
+- [x] **2.8 Mark it done:** set the status to `Implemented` in `spec.md` and in `specs/README.md`, and tick the acceptance criteria and these tasks.
+- [x] **2.9 Commit** the files above and `specs/018-sent-emails/`, message `Add --sent to list sent and failed e-mails (spec 018)`.

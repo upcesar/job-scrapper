@@ -25,6 +25,7 @@ import { ManageConstraints } from "./application/ManageConstraints.js";
 import { formatConstraints } from "./domain/formatConstraints.js";
 import { formatContactPosts } from "./domain/formatContactPosts.js";
 import { formatPostDetail } from "./domain/formatPostDetail.js";
+import { formatSentList, type SentFilter } from "./domain/formatSentList.js";
 import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSameCompanyDays, readSendConfig } from "./infrastructure/config/env.js";
@@ -225,6 +226,12 @@ try {
       if (outcome !== "sent" && outcome !== "retry") throw new Error(RESOLVE_USAGE);
       await contacts.resolveOutbox(id, outcome, new Date());
       console.log(`Outbox row ${id}: ${outcome}.`);
+      break;
+    }
+    case "--sent": {
+      const filter: SentFilter = args.includes("--failed") ? "failed" : args.includes("--success") ? "success" : "all";
+      const statuses = { all: ["sent", "failed"], success: ["sent"], failed: ["failed"] } as const;
+      console.log(formatSentList(await contacts.listOutbox(statuses[filter]), filter));
       break;
     }
     case "--test-email": {

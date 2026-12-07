@@ -1,6 +1,6 @@
 # 018 – List the sent and failed e-mails
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-12-07
 - **Builds on:** [../010-sending/spec.md](../010-sending/spec.md), which records each sent or failed e-mail and added `--outbox`.
 
@@ -66,16 +66,16 @@ An e-mail the server accepted and that **bounced later** still counts as success
 - **FR-9:** `--help` and the README list the three forms.
 
 ## Acceptance criteria
-- [ ] `--sent` lists successful and failed e-mails with the columns above, then the combined total.
-- [ ] `--success` and `--failed` each list only their kind, with their own total.
-- [ ] Failed lines end with the last error.
-- [ ] The rows are ordered by time, oldest first, even when their ids are in another order.
-- [ ] Rows with any other status are neither listed nor counted.
-- [ ] Totals are singular for exactly one e-mail.
-- [ ] With nothing to list, only that form's message is printed and the exit code is 0.
-- [ ] The misuses in FR-7 fail with the usage line, and `--sent` with another command fails with the existing one-command error.
-- [ ] `--help` and the README list the three forms.
-- [ ] `pnpm test` and `pnpm typecheck` pass.
+- [x] `--sent` lists successful and failed e-mails with the columns above, then the combined total.
+- [x] `--success` and `--failed` each list only their kind, with their own total.
+- [x] Failed lines end with the last error.
+- [x] The rows are ordered by time, oldest first, even when their ids are in another order.
+- [x] Rows with any other status are neither listed nor counted.
+- [x] Totals are singular for exactly one e-mail.
+- [x] With nothing to list, only that form's message is printed and the exit code is 0.
+- [x] The misuses in FR-7 fail with the usage line, and `--sent` with another command fails with the existing one-command error.
+- [x] `--help` and the README list the three forms.
+- [x] `pnpm test` and `pnpm typecheck` pass.
 
 ## Out of scope
 - The per-contact count (`--contacts --sent-mails`). It will have its own spec.
