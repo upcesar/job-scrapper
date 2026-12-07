@@ -46,3 +46,4 @@ specs/
 | 015 | [Do not e-mail the same recruiter or company twice](015-no-repeat-outreach/spec.md) | Implemented |
 | 016 | [Show the post description in review](016-review-post-description/spec.md) | Implemented |
 | 017 | [Remote-only offers and e-mails tailored to each post](017-remote-only-tailored-drafts/spec.md) | Implemented |
+| 018 | [List the sent and failed e-mails](018-sent-emails/spec.md) | Approved |
