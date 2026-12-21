@@ -147,3 +147,8 @@ test("misusing --sent or its modifiers prints the usage line (spec 018)", () => 
     assert.throws(() => pickCommand(args), usage, args.join(" "));
   }
 });
+
+test("--direct-link is a command", () => {
+  assert.equal(pickCommand(["--direct-link", "https://x", "--headed"]), "--direct-link");
+  assert.throws(() => pickCommand(["--direct-link", "https://x", "--send"]), /one command per run/);
+});
