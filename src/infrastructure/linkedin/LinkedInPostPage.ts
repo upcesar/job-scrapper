@@ -27,13 +27,15 @@ export class LinkedInPostPage implements PostPage {
     this.logger.info("Opening post", { url });
     await this.page.goto(url, { waitUntil: "domcontentloaded" });
 
-    if (this.page.url().includes("/login") || this.page.url().includes("/authwall")) {
+    // A signed-out visitor may get a login redirect or just a page without the post, so the session itself is checked.
+    if (!(await this.signedIn())) {
       if (!this.options.waitForLogin) {
         throw new Error("Not signed in to LinkedIn. Run `pnpm start --headed` once and sign in in the browser window.");
       }
       this.logger.warn("Not signed in — log in to LinkedIn in the opened browser window. Waiting...");
-      await this.page.waitForURL((address) => isLinkedInPostUrl(address.href), { timeout: 0 });
+      while (!(await this.signedIn())) await this.page.waitForTimeout(1000);
       this.logger.info("Signed in");
+      await this.page.goto(url, { waitUntil: "domcontentloaded" });
     }
 
     // A short link is only checked here, once it has led somewhere.
@@ -56,6 +58,11 @@ export class LinkedInPostPage implements PostPage {
     const post = parsePostBox(raw.box, new Date());
     // The lines above the text may lack a name, in which case the time must not be taken for one.
     return post && Post.create({ ...post, authorName: raw.name || null, postUrl });
+  }
+
+  private async signedIn(): Promise<boolean> {
+    const cookies = await this.page.context().cookies("https://www.linkedin.com");
+    return cookies.some((cookie) => cookie.name === "li_at" && cookie.value !== "");
   }
 }
 

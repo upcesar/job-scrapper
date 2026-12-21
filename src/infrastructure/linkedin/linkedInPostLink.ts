@@ -4,7 +4,7 @@ const POST_PATHS = [
   /^\/feed\/update\/urn:li:(activity|ugcPost|share):\d+\/?$/,
   /^\/feed\/update\/urn:li:groupPost:\d+-\d+\/?$/,
   // What "Copy link to post" gives: /posts/<author>_<words>-activity-<id>-<code>
-  /^\/posts\/[^/]*-(activity|ugcPost|share)-\d+-[^/]+\/?$/,
+  /^\/posts\/[^/]*[-_](activity|ugcPost|share)-\d+-[^/]+\/?$/,
 ];
 /** LinkedIn's short links; where one leads is only known after opening it. */
 const SHORT_PATH = /^\/p\/[\w-]+\/?$/;

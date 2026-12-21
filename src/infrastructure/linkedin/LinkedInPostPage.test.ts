@@ -25,14 +25,17 @@ before(async () => (browser = await chromium.launch()));
 after(async () => browser.close());
 
 /** Serves `html` for every request, so nothing reaches LinkedIn; `movedTo` stands for a redirect. */
-async function read(url: string, html: string, movedTo?: string) {
-  const page = await browser.newPage();
+async function read(url: string, html: string, movedTo?: string, signedIn = true) {
+  const context = await browser.newContext();
+  // A signed-in session has this cookie; a signed-out visitor gets an ordinary page with no post, not a redirect.
+  if (signedIn) await context.addCookies([{ name: "li_at", value: "x", domain: ".linkedin.com", path: "/" }]);
+  const page = await context.newPage();
   const script = movedTo ? `<script>history.replaceState(null, "", "${movedTo}")</script>` : "";
   await page.route("**/*", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: script + html }));
   try {
     return await new LinkedInPostPage(page, logger, { waitForLogin: false, timeoutMs: 500 }).read(url);
   } finally {
-    await page.close();
+    await context.close();
   }
 }
 
@@ -65,8 +68,9 @@ test("returns null when the link leads somewhere other than a post", async () =>
   assert.equal(await read(group, article, "/in/jane-doe/"), null);
 });
 
-test("says how to sign in when LinkedIn asks for it", async () => {
-  await assert.rejects(read(group, "<p>Sign in</p>", "/authwall"), {
-    message: "Not signed in to LinkedIn. Run `pnpm start --headed` once and sign in in the browser window.",
-  });
+test("says how to sign in when there is no session, even without a redirect", async () => {
+  const message = "Not signed in to LinkedIn. Run `pnpm start --headed` once and sign in in the browser window.";
+
+  await assert.rejects(read(group, "<main><p>Choose a language</p></main>", undefined, false), { message });
+  await assert.rejects(read(group, "<p>Sign in</p>", "/authwall", false), { message });
 });

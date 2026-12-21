@@ -20,6 +20,12 @@ test("accepts a copied post link and drops the tracking", () => {
   });
 });
 
+test("accepts a copied link whose title has no words", () => {
+  assert.deepEqual(linkedInPostLink("https://www.linkedin.com/posts/jane-doe_activity-7123-AbCd?utm_source=share"), {
+    url: "https://www.linkedin.com/posts/jane-doe_activity-7123-AbCd",
+  });
+});
+
 test("rejects anything that is not a single LinkedIn post", () => {
   for (const value of [
     undefined,
