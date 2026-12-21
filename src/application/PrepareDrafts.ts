@@ -5,7 +5,7 @@ import { judgeLearnedPhrase } from "../domain/learnedPhrase.js";
 import { mentionsTimeZone } from "../domain/mentionsTimeZone.js";
 import { parseProfile, type Profile } from "../domain/Profile.js";
 import { remoteEligibility } from "../domain/remoteWork.js";
-import { repeatSkip, type OutreachFact } from "../domain/repeatOutreach.js";
+import { repeatSkip, type OutreachFact, type RepeatReason } from "../domain/repeatOutreach.js";
 import type { ConstraintRepository } from "./ConstraintRepository.js";
 import type { ContactRepository, Draft, StoredContact } from "./ContactRepository.js";
 import type { EmailWriter, WrittenEmail } from "./EmailWriter.js";
@@ -36,6 +36,12 @@ export interface PrepareDraftsSummary {
   inputTokens: number;
   outputTokens: number;
 }
+
+/** What `executeFor` did with its one post (spec 019). */
+export type PrepareOneResult =
+  | { kind: "drafted" }
+  | { kind: "repeat"; reason: RepeatReason; otherContactId: number }
+  | { kind: "rejected"; reason: string };
 
 /** What one run works with. */
 interface Run {
@@ -83,13 +89,7 @@ export class PrepareDrafts {
   ) {}
 
   async execute(): Promise<PrepareDraftsSummary> {
-    const run: Run = {
-      profile: parseProfile(await this.profiles.load()),
-      posts: new Map((await this.posts.findAllWithIds()).map((stored) => [stored.id, stored])),
-      phrases: await this.constraints.findActivePhrases(),
-      history: await this.contacts.findOutreachHistory(),
-      summary: emptySummary(),
-    };
+    const run = await this.newRun();
     // Taken before any draft is cancelled, so a contact that loses its draft waits for the next run.
     const fresh = await this.contacts.findAll("new");
 
@@ -118,9 +118,37 @@ export class PrepareDrafts {
     return run.summary;
   }
 
+  /** Drafts one `new` contact's e-mail from the given post only, under the same rules as `execute` (spec 019). */
+  async executeFor(contactId: number, postId: number): Promise<PrepareOneResult> {
+    const stored = await this.contacts.findById(contactId);
+    if (!stored) throw new Error(`No contact with id ${contactId}.`);
+    const run = await this.newRun();
+    const found = run.posts.get(postId);
+    if (!found) throw new Error("Post not found.");
+
+    const skip = repeatSkip({ id: stored.id, email: stored.contact.email }, run.history, this.now(), this.sameCompanyDays);
+    if (skip) return { kind: "repeat", reason: skip.reason, otherContactId: skip.otherContactId };
+    const reason = rejection(found, run.phrases);
+    if (reason) return { kind: "rejected", reason };
+
+    return this.forContact(run, contactId, async () =>
+      (await this.writeFrom(run, stored, found)) ? { kind: "drafted" } : { kind: "rejected", reason: "judged not remote" },
+    );
+  }
+
+  private async newRun(): Promise<Run> {
+    return {
+      profile: parseProfile(await this.profiles.load()),
+      posts: new Map((await this.posts.findAllWithIds()).map((stored) => [stored.id, stored])),
+      phrases: await this.constraints.findActivePhrases(),
+      history: await this.contacts.findOutreachHistory(),
+      summary: emptySummary(),
+    };
+  }
+
   /** Writes from the contact's first qualifying post. With none left, a draft is cancelled. */
   private async attempt(run: Run, stored: StoredContact, draft?: Draft): Promise<void> {
-    try {
+    await this.forContact(run, stored.id, async () => {
       for (const ref of stored.posts) {
         const found = run.posts.get(ref.id);
         if (!found) continue;
@@ -134,11 +162,17 @@ export class PrepareDrafts {
         if (await this.writeFrom(run, stored, found, draft)) return;
       }
       await this.giveUp(run, stored, draft);
+    });
+  }
+
+  /** Says which contact failed, so a post the AI always refuses can be moved past instead of blocking every rerun. */
+  private async forContact<T>(run: Run, contactId: number, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
     } catch (error) {
-      // Say which contact failed, so a post the AI always refuses can be moved past instead of blocking every rerun.
       this.logger.warn("Drafting stopped", { ...run.summary });
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Contact #${stored.id}: ${message} Run \`pnpm start --mark ${stored.id} skipped\` to move past it.`, {
+      throw new Error(`Contact #${contactId}: ${message} Run \`pnpm start --mark ${contactId} skipped\` to move past it.`, {
         cause: error,
       });
     }

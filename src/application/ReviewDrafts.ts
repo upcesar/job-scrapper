@@ -19,8 +19,10 @@ export class ReviewDrafts {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async execute(): Promise<ReviewSummary> {
-    const drafts = await this.contacts.findDrafts();
+  /** Every draft, or only one contact's when given (spec 019). */
+  async execute(contactId?: number): Promise<ReviewSummary> {
+    const all = await this.contacts.findDrafts();
+    const drafts = contactId === undefined ? all : all.filter((draft) => draft.contactId === contactId);
     const summary: ReviewSummary = { approved: 0, skipped: 0, never: 0, remaining: 0 };
 
     for (const [i, original] of drafts.entries()) {

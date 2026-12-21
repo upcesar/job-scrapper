@@ -37,13 +37,15 @@ interface Deps {
 export class SendOutbox {
   constructor(private readonly deps: Deps) {}
 
-  async execute(): Promise<SendSummary> {
+  /** Every due e-mail, or only one contact's when given (spec 019). The caps always count every e-mail. */
+  async execute(contactId?: number): Promise<SendSummary> {
     const { contacts, sender, settings, clock, sleep, random, newId, logger } = this.deps;
     const summary: SendSummary = { sent: 0, deferred: 0, failed: 0, stuck: 0, stoppedBy: "nothing-due" };
 
     try {
       // A row left `sending` may or may not have reached the recipient, so only the user can settle it.
       for (const row of await contacts.findStuck()) {
+        if (contactId !== undefined && row.contactId !== contactId) continue;
         summary.stuck++;
         logger.warn("E-mail may or may not have been sent; settle with --outbox-resolve", { outboxId: row.id });
       }
@@ -57,7 +59,7 @@ export class SendOutbox {
           break;
         }
 
-        const claimed = await contacts.claimNext(clock(), messageIdFor(newId(), settings.from.address));
+        const claimed = await contacts.claimNext(clock(), messageIdFor(newId(), settings.from.address), contactId);
         if (!claimed) break;
 
         if ((await this.sendOne(claimed, summary)) === "auth") {
@@ -66,7 +68,7 @@ export class SendOutbox {
           break;
         }
 
-        if ((await contacts.countDue(clock())) > 0 && (await this.caps()) === "ok") {
+        if ((await contacts.countDue(clock(), contactId)) > 0 && (await this.caps()) === "ok") {
           const wait = randomDelayMs(settings.delay.minS, settings.delay.maxS, random);
           logger.info("Waiting before the next e-mail", { seconds: Math.round(wait / 1000) });
           await sleep(wait);
