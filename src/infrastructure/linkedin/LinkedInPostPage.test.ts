@@ -12,9 +12,10 @@ const logger: Logger = { debug: quiet, info: quiet, warn: quiet, error: quiet };
 const article = `<main><div role="article" data-urn="urn:li:activity:999">
   <button aria-label="Open control menu for post by Example Group"></button>
   <a href="https://www.linkedin.com/groups/104?trk=x">Example Group</a>
+  <span class="update-components-actor__title">Example Group</span>
   <span class="update-components-actor__description">Jane Doe • 2nd</span>
   <span class="update-components-actor__sub-description">20m • </span>
-  <div class="update-components-update-v2__commentary">Hiring a .NET developer. Remote.<br>Send your CV to jobs@acme.io<br><span>hashtag</span>#Hiring</div>
+  <div class="update-components-update-v2__commentary">Hiring a .NET developer. Remote.<br>Send your CV to jobs@acme.io<br><span style="display:block">hashtag</span><span>#Hiring</span></div>
   <button aria-label="3 reactions">3</button>
 </div>
 <div class="comments"><div class="update-components-update-v2__commentary">other@evil.example</div></div></main>`;
@@ -39,7 +40,7 @@ test("reads a group post: the poster, the whole text and the address after redir
   const post = await read("https://www.linkedin.com/posts/a-activity-1-x", article, "/feed/update/urn:li:groupPost:104-7123/?x=1");
 
   assert.equal(post?.authorName, "Jane Doe");
-  assert.equal(post?.body, "Hiring a .NET developer. Remote.\nSend your CV to jobs@acme.io\n#Hiring");
+  assert.equal(post?.body, "Hiring a .NET developer. Remote.\nSend your CV to jobs@acme.io\n\n#Hiring");
   assert.equal(post?.externalId, "urn:li:activity:999");
   assert.equal(post?.postUrl, group);
   assert.equal(post?.authorUrl, "https://www.linkedin.com/groups/104");
@@ -48,8 +49,10 @@ test("reads a group post: the poster, the whole text and the address after redir
 });
 
 test("takes the name from the title on a post outside a group", async () => {
-  const html = article.replace("<span class=\"update-components-actor__description\">Jane Doe • 2nd</span>",
-    "<span class=\"update-components-actor__title\">John Roe • 1st</span><span class=\"update-components-actor__description\">CTO at Acme</span>");
+  const html = article
+    .replaceAll("https://www.linkedin.com/groups/104?trk=x", "https://www.linkedin.com/in/john-roe")
+    .replace('actor__title">Example Group<', 'actor__title">John Roe • 1st<')
+    .replace(">Jane Doe • 2nd<", ">CTO at Acme<");
 
   assert.equal((await read(group, html))?.authorName, "John Roe");
 });

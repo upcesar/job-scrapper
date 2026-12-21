@@ -56,14 +56,14 @@ Checked on 2026-12-21 with the user's link, a `lnkd.in/p/…` short link that re
 | --- | --- |
 | Article (the only one; comments not shown to a non-member) | `main div[role="article"][data-urn]` |
 | Body | `.update-components-update-v2__commentary` |
-| Poster's name and degree, e.g. `Jane Doe • 2nd` | `.update-components-actor__description` (group post) |
+| Poster's name and degree, e.g. `Jane Doe • 2nd` | `.update-components-actor__description` on a group post (`__title` there holds the group) |
 | Relative time, e.g. `20m •` | `.update-components-actor__sub-description` |
 | Author link (group posts: the group) | first `a[href*="/in/"], a[href*="/company/"], a[href*="/groups/"]` |
 | Reactions | `button[aria-label$="reaction"], button[aria-label$="reactions"]` |
 | Menu | `button[aria-label^="Open control menu for post by"]` names the **group**, not the poster |
 
 - `data-urn` (`urn:li:activity:{id}`) is the external id, whatever form the link had.
-- `innerText` of the body puts `hashtag` before every `#`; change `hashtag#` to `#`.
+- `innerText` of the body puts `hashtag`, sometimes on its own line, before every `#`; remove it.
 - The signed-in user's own profile card is on the page, so every selector must be scoped to the article.
 - **Not checked:** a post outside a group. Its name is expected in `.update-components-actor__title`. Ask the user for such a link before the manual run in Task 7.
 

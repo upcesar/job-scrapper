@@ -62,9 +62,10 @@ export class LinkedInPostPage implements PostPage {
 /** Runs in the browser: copies the raw strings out of the post, and nothing outside it (comments, the user's own card). */
 function readArticle(el: Element, bodySelector: string): { name: string; box: RawPostBox } {
   // No helper functions in here: tsx would wrap them in a __name() call that doesn't exist in the page.
-  // On a group post there is no title: the description line holds the poster, and the menu names the group.
-  const actor = (el.querySelector(".update-components-actor__title") ??
-    el.querySelector(".update-components-actor__description")) as HTMLElement | null;
+  // On a group post the title (and the menu) name the group, and the description line holds the poster.
+  const authorUrl = el.querySelector('a[href*="/in/"], a[href*="/company/"], a[href*="/groups/"]')?.getAttribute("href") ?? null;
+  const line = authorUrl?.includes("/groups/") ? "description" : "title";
+  const actor = el.querySelector(`.update-components-actor__${line}`) as HTMLElement | null;
   const shown = (actor?.querySelector('[aria-hidden="true"]') as HTMLElement | null) ?? actor;
   const name = (shown?.innerText ?? "").split("\n")[0]!.split("•")[0]!.trim();
   const time = (el.querySelector(".update-components-actor__sub-description") as HTMLElement | null)?.innerText ?? "";
@@ -74,10 +75,10 @@ function readArticle(el: Element, bodySelector: string): { name: string; box: Ra
     box: {
       componentKey: el.getAttribute("data-urn") ?? "",
       menuLabel: null,
-      authorUrl: el.querySelector('a[href*="/in/"], a[href*="/company/"], a[href*="/groups/"]')?.getAttribute("href") ?? null,
+      authorUrl,
       headerLines: [name, time.trim()],
-      // Screen readers are told "hashtag" before each "#".
-      body: body.replaceAll("hashtag#", "#"),
+      // Screen readers are told "hashtag" before each "#", which may come out on its own line.
+      body: body.replace(/hashtag\s*#/g, "#"),
       reactions: el.querySelector('button[aria-label$="reaction"], button[aria-label$="reactions"]')?.getAttribute("aria-label") ?? "",
       comments: "",
       reposts: "",
