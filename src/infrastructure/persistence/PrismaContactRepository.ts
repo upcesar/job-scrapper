@@ -235,13 +235,13 @@ export class PrismaContactRepository implements ContactRepository {
     return this.prisma.outbox.count({ where: { status: "sent", sentAt: { gte: at.toISOString() } } });
   }
 
-  async countDue(now: Date): Promise<number> {
-    return this.prisma.outbox.count({ where: due(now) });
+  async countDue(now: Date, contactId?: number): Promise<number> {
+    return this.prisma.outbox.count({ where: due(now, contactId) });
   }
 
-  async claimNext(now: Date, messageId: string): Promise<ClaimedMail | null> {
+  async claimNext(now: Date, messageId: string, contactId?: number): Promise<ClaimedMail | null> {
     return this.transaction(async (tx) => {
-      const next = await tx.outbox.findFirst({ where: due(now), orderBy: { id: "asc" } });
+      const next = await tx.outbox.findFirst({ where: due(now, contactId), orderBy: { id: "asc" } });
       if (!next) return null;
       // Guarded, so a second process that read the same id claims nothing.
       const claimed = await tx.outbox.updateMany({
@@ -316,8 +316,8 @@ export class PrismaContactRepository implements ContactRepository {
 }
 
 /** Oldest due pending row of a queued contact: what claimNext picks and countDue counts. */
-function due(now: Date) {
-  return { status: "pending", notBefore: { lte: now.toISOString() }, contact: { status: "queued" } };
+function due(now: Date, contactId?: number) {
+  return { ...(contactId === undefined ? {} : { contactId }), status: "pending", notBefore: { lte: now.toISOString() }, contact: { status: "queued" } };
 }
 
 /** The contact of a row still in `draft`; throws otherwise. */

@@ -541,3 +541,18 @@ test("an approved e-mail can be neither rewritten nor cancelled", async () => {
   assert.deepEqual([outboxRow(path, 1).status, outboxRow(path, 1).subject], ["pending", draft.subject]);
   assert.equal((await contacts.findById(1))?.contact.status, "queued");
 });
+
+test("claimNext and countDue can be limited to one contact", async () => {
+  const { contacts } = await setup();
+  await contacts.link(jane(), 1, at);
+  await contacts.link(Contact.create({ email: "hr@other.io" }), 2, at);
+  for (const [id, to] of [[1, "jobs@acme.io"], [2, "hr@other.io"]] as const) {
+    const draft = await contacts.createDraft(id, { to, subject: "S", body: "B" }, { language: "en", warnings: [] }, at);
+    await contacts.approveDraft(draft, { to, subject: "S", body: "B" }, at);
+  }
+
+  assert.equal(await contacts.countDue(at, 2), 1);
+  assert.equal((await contacts.claimNext(at, "<m@x>", 2))?.contactId, 2);
+  assert.equal(await contacts.claimNext(at, "<n@x>", 2), null);
+  assert.equal(await contacts.countDue(at), 1);
+});

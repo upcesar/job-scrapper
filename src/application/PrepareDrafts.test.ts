@@ -133,6 +133,7 @@ function fakePosts(stored: StoredPost[]) {
     },
     findById: notUsed,
     save: notUsed,
+    findCopy: notUsed,
     search: notUsed,
     findAll: notUsed,
     removeNearDuplicates: notUsed,

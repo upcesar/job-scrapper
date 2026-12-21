@@ -87,10 +87,10 @@ export interface ContactRepository {
   findStuck(): Promise<OutboxRow[]>;
   /** How many e-mails were sent at or after `at`. */
   sentSince(at: Date): Promise<number>;
-  /** How many rows claimNext could pick at `now`. */
-  countDue(now: Date): Promise<number>;
+  /** How many rows claimNext could pick at `now`, of one contact when given (spec 019). */
+  countDue(now: Date, contactId?: number): Promise<number>;
   /** One transaction: the oldest due pending row of a queued contact → sending, attempts + 1, keeps an existing Message-ID. */
-  claimNext(now: Date, messageId: string): Promise<ClaimedMail | null>;
+  claimNext(now: Date, messageId: string, contactId?: number): Promise<ClaimedMail | null>;
   /** One transaction: sending → sent, the contact queued → emailed, and an event "sent #<id>". */
   markSent(id: number, at: Date): Promise<void>;
   /** sending → pending, to be tried again from `notBefore`. */

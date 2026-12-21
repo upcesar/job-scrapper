@@ -23,6 +23,7 @@ function fakePosts(stored: StoredPost[]): PostRepository {
     findAllWithIds: async () => stored,
     findById: notUsed,
     save: notUsed,
+    findCopy: notUsed,
     setAiRemote: notUsed,
     search: notUsed,
     findAll: notUsed,

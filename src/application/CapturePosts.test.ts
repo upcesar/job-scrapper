@@ -40,6 +40,7 @@ function fakeRepository(): PostRepository & { saved: Post[] } {
   const saved: Post[] = [];
   return {
     saved,
+    findCopy: async () => null,
     async save(p) {
       if (saved.some((s) => s.externalId === p.externalId)) return "duplicate";
       saved.push(p);
