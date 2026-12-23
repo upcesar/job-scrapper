@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { ApplyToLink } from "./application/ApplyToLink.js";
 import { ApproveAllDrafts } from "./application/ApproveAllDrafts.js";
 import { CapturePosts } from "./application/CapturePosts.js";
 import type { OutboxRow, StoredContact } from "./application/ContactRepository.js";
@@ -30,6 +31,8 @@ import type { Post } from "./domain/Post.js";
 import { launchBrowser } from "./infrastructure/browser/browser.js";
 import { checkResume, loadEnv, readLlmConfig, readSameCompanyDays, readSendConfig } from "./infrastructure/config/env.js";
 import { createSmtpMailSender } from "./infrastructure/email/SmtpMailSender.js";
+import { LinkedInPostPage } from "./infrastructure/linkedin/LinkedInPostPage.js";
+import { linkedInPostLink } from "./infrastructure/linkedin/linkedInPostLink.js";
 import { LinkedInSearchPage } from "./infrastructure/linkedin/LinkedInSearchPage.js";
 import { createEmailWriter } from "./infrastructure/llm/createEmailWriter.js";
 import { ConsoleLogger, parseLogLevel } from "./infrastructure/logging/ConsoleLogger.js";
@@ -165,24 +168,9 @@ try {
     }
     case "--prepare": {
       // Read the settings first, so a missing key stops the run before anything changes.
-      const writer = createEmailWriter(readLlmConfig());
-      // The AI takes every fact about you from the resume, so a missing or wrong file stops the run here.
-      const resumePath = process.env.RESUME_PATH?.trim();
-      if (!resumePath) throw new Error('Missing RESUME_PATH in .env. See "Settings (.env)" in the README.');
-      const resumePdf = readFileSync(checkResume(resumePath).path).toString("base64");
-      const sameCompanyDays = readSameCompanyDays();
+      const drafter = createDrafter(repository, contacts, constraints);
       await new SyncContacts(repository, contacts, newLogger("contacts")).execute();
-      await new PrepareDrafts(
-        contacts,
-        repository,
-        constraints,
-        new FileProfileSource(),
-        writer,
-        newLogger("drafts"),
-        undefined,
-        resumePdf,
-        sameCompanyDays,
-      ).execute();
+      await drafter.execute();
       break;
     }
     case "--review": {
@@ -202,18 +190,7 @@ try {
       break;
     case "--send": {
       // Settings and the resume are checked before connecting, so a typo stops the run before anything changes.
-      const config = readSendConfig();
-      const resume = checkResume(config.resumePath);
-      const summary = await new SendOutbox({
-        contacts,
-        sender: createSmtpMailSender(config.smtp),
-        settings: { from: { name: config.fromName, address: config.smtp.user }, resume, caps: config.caps, delay: config.delay },
-        clock: () => new Date(),
-        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-        random: Math.random,
-        newId: randomUUID,
-        logger: newLogger("send"),
-      }).execute();
+      const summary = await createOutboxSender(contacts).execute();
       if (summary.stoppedBy === "auth") process.exitCode = 1;
       break;
     }
@@ -277,6 +254,14 @@ try {
       console.log(`Constraint ${id} ("${result.phrase}") is ${state}.${again}`);
       break;
     }
+    case "--direct-link": {
+      // The link and every setting are checked before a browser opens (spec 019).
+      const { url } = linkedInPostLink(argAfter(args, "--direct-link"));
+      const drafter = createDrafter(repository, contacts, constraints);
+      const sender = createOutboxSender(contacts);
+      await applyToLink(url, { repository, contacts, constraints, drafter, sender });
+      break;
+    }
     case null:
       await capture(repository, constraints);
       break;
@@ -302,6 +287,89 @@ async function capture(repository: PrismaPostRepository, constraints: PrismaCons
   } finally {
     await context.close();
   }
+}
+
+/** Checks the AI settings and the resume, then builds the use case that writes drafts. */
+function createDrafter(repository: PrismaPostRepository, contacts: PrismaContactRepository, constraints: PrismaConstraintRepository): PrepareDrafts {
+  const writer = createEmailWriter(readLlmConfig());
+  // The AI takes every fact about you from the resume, so a missing or wrong file stops the run here.
+  const resumePath = process.env.RESUME_PATH?.trim();
+  if (!resumePath) throw new Error('Missing RESUME_PATH in .env. See "Settings (.env)" in the README.');
+  const resumePdf = readFileSync(checkResume(resumePath).path).toString("base64");
+  return new PrepareDrafts(
+    contacts,
+    repository,
+    constraints,
+    new FileProfileSource(),
+    writer,
+    newLogger("drafts"),
+    undefined,
+    resumePdf,
+    readSameCompanyDays(),
+  );
+}
+
+/** Checks the mailbox settings and the resume, then builds the use case that sends the outbox. */
+function createOutboxSender(contacts: PrismaContactRepository): SendOutbox {
+  const config = readSendConfig();
+  const resume = checkResume(config.resumePath);
+  return new SendOutbox({
+    contacts,
+    sender: createSmtpMailSender(config.smtp),
+    settings: { from: { name: config.fromName, address: config.smtp.user }, resume, caps: config.caps, delay: config.delay },
+    clock: () => new Date(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    random: Math.random,
+    newId: randomUUID,
+    logger: newLogger("send"),
+  });
+}
+
+async function applyToLink(
+  url: string,
+  deps: {
+    repository: PrismaPostRepository;
+    contacts: PrismaContactRepository;
+    constraints: PrismaConstraintRepository;
+    drafter: PrepareDrafts;
+    sender: SendOutbox;
+  },
+): Promise<void> {
+  const { repository, contacts, constraints, drafter, sender } = deps;
+  const headless = !args.includes("--headed");
+
+  const outcome = await new ApplyToLink({
+    // The browser is closed as soon as the post is read, so none stays open during the review.
+    page: {
+      async read(link) {
+        const context = await launchBrowser({ headless });
+        try {
+          const page = context.pages()[0] ?? (await context.newPage());
+          return await new LinkedInPostPage(page, newLogger("linkedin"), { waitForLogin: !headless }).read(link);
+        } finally {
+          await context.close();
+        }
+      },
+    },
+    posts: repository,
+    contacts,
+    constraints,
+    drafter,
+    review: async (contactId) => {
+      const reviewer = new TerminalDraftReviewer();
+      try {
+        await new ReviewDrafts(contacts, reviewer, newLogger("review")).execute(contactId);
+      } finally {
+        reviewer.close();
+      }
+    },
+    send: (contactId) => sender.execute(contactId),
+    logger: newLogger("apply"),
+    now: () => new Date(),
+  }).execute(url);
+
+  console.log(outcome.kind === "sent" ? "E-mail sent." : outcome.reason);
+  if (outcome.kind === "failed") process.exitCode = 1;
 }
 
 function parseId(value: string | undefined, usage: string): number {

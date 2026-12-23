@@ -21,6 +21,8 @@ export interface PostRepository {
   /** One stored post by its database id (spec 014), or null. */
   findById(id: number): Promise<StoredPost | null>;
   save(post: Post): Promise<SaveResult>;
+  /** The stored post that `save` would call a copy of this one, or null (spec 019). */
+  findCopy(post: Post): Promise<StoredPost | null>;
   /** Stores or clears the AI's verdict on remote work (spec 017). */
   setAiRemote(postId: number, verdict: boolean | null): Promise<void>;
   search(keywords: string): Promise<Post[]>;

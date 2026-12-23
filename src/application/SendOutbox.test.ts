@@ -45,8 +45,8 @@ function fakeContacts(rows: Partial<Row>[], sentAgo: number[] = []) {
   }
   const calls: string[] = [];
   const row = (id: number) => all.find((r) => r.id === id)!;
-  const due = (now: Date) =>
-    all.filter((r) => r.status === "pending" && r.notBefore <= now && r.contactStatus === "queued");
+  const due = (now: Date, contactId?: number) =>
+    all.filter((r) => (contactId === undefined || r.contactId === contactId) && r.status === "pending" && r.notBefore <= now && r.contactStatus === "queued");
   const toOutboxRow = (r: Row): OutboxRow => ({
     id: r.id, contactId: r.contactId, kind: "initial", to: r.to, subject: "Hello", body: "Hi", messageId: r.messageId,
     status: r.status, attempts: r.attempts, notBefore: r.notBefore, lastError: null, sentAt: r.sentAt,
@@ -62,12 +62,12 @@ function fakeContacts(rows: Partial<Row>[], sentAgo: number[] = []) {
     async sentSince(at) {
       return all.filter((r) => r.status === "sent" && r.sentAt! >= at).length;
     },
-    async countDue(now) {
-      return due(now).length;
+    async countDue(now, contactId) {
+      return due(now, contactId).length;
     },
-    async claimNext(now, messageId): Promise<ClaimedMail | null> {
+    async claimNext(now, messageId, contactId): Promise<ClaimedMail | null> {
       calls.push("claimNext");
-      const r = due(now)[0];
+      const r = due(now, contactId)[0];
       if (!r) return null;
       r.status = "sending";
       r.attempts++;
@@ -149,7 +149,7 @@ function run(repo: ReturnType<typeof fakeContacts>, mail: ReturnType<typeof fake
     newId: () => `u${++ids}`,
     logger: log.logger,
   });
-  return { execute: () => useCase.execute(), sleeps, entries: log.entries };
+  return { execute: (contactId?: number) => useCase.execute(contactId), sleeps, entries: log.entries };
 }
 
 test("sends every due row, pacing between sends only", async () => {
@@ -299,4 +299,14 @@ test("an e-mail the server accepted but that could not be recorded says so", asy
   const lost = r.entries.find((e) => e.level === "error");
   assert.match(lost?.message ?? "", /accepted by the server but not recorded; run --outbox-resolve 1 sent/);
   assert.equal(mail.closed(), 1);
+});
+
+test("execute with a contact id sends only that contact's e-mail and ignores other stuck rows", async () => {
+  const repo = fakeContacts([{ contactId: 7 }, { contactId: 8 }, { contactId: 7, status: "sending" }]);
+  const mail = fakeSender();
+  const r = run(repo, mail);
+
+  assert.deepEqual(await r.execute(8), { sent: 1, deferred: 0, failed: 0, stuck: 0, stoppedBy: "nothing-due" });
+  assert.equal(repo.all[0]?.status, "pending");
+  assert.deepEqual(r.sleeps, []);
 });

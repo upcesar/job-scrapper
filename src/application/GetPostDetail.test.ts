@@ -18,6 +18,7 @@ function posts(stored: StoredPost[]): PostRepository {
     findAllWithIds: notUsed,
     setAiRemote: notUsed,
     save: notUsed,
+    findCopy: notUsed,
     search: notUsed,
     findAll: notUsed,
     removeNearDuplicates: notUsed,

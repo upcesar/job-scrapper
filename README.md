@@ -35,6 +35,7 @@ pnpm start --outbox               # what is waiting, stuck or failed
 pnpm start --outbox-resolve <id> sent|retry  # settle a stuck or failed e-mail
 pnpm start --sent [--success|--failed]  # e-mails sent and failed, or only one kind
 pnpm outreach                     # prepare, review, then send
+pnpm start -- --direct-link "<post link>"  # take one post from its link to a sent CV (see One post from its link)
 pnpm start --help                 # list every command (also -h or ?)
 ```
 
@@ -222,6 +223,14 @@ INFO  [send] Sending finished sent=10 deferred=0 failed=0 stuck=0 stoppedBy=hour
 
 **On a timetable.** To send a batch every morning on Windows, create a Task Scheduler task that runs `pnpm start --send` in the project folder (Action: Start a program, `pnpm.exe` (its full path from `where pnpm`), arguments `start --send`, Start in: the project path). The caps still apply, so a task that runs more often than needed sends nothing extra.
 
+## One post from its link
+
+`pnpm start -- --direct-link "<post link>"` takes a post you found yourself through the whole flow, with no search: it reads the post, saves it, has the AI draft the e-mail, shows you the review screen and, once you approve, sends that one e-mail with your resume. It needs the same `.env` settings as `--prepare` and `--send`. Keep the quotes; add `--headed` to sign in.
+
+The link is a post's address (`/feed/update/…` or `/posts/…`) or the `lnkd.in/p/…` short link LinkedIn gives when you share it. Only this post's contact is drafted, shown and sent; other drafts and waiting e-mails are left alone.
+
+The same rules as everywhere apply: the run stops, saying why, when the post is not a job offer, is not remote, has no e-mail address, or its address or company was already written to. Running the same link again continues where you left off (it shows the draft again, or sends the approved e-mail that is waiting) and never writes a second e-mail.
+
 ## Logging
 
 Every step is logged to **stderr** as one line: time, level, scope and `key=value` fields. Program output, such as the `--saved-data` listing, stays on stdout, so `pnpm start --saved-data > posts.txt` writes only posts.
@@ -284,6 +293,7 @@ src/
     formatSentList.ts              The --sent list
   application/
     CapturePosts.ts                Use case: search, collect posts, save the new remote offers
+    ApplyToLink.ts                 Use case: one post from its link to a sent e-mail
     ManageConstraints.ts           Use case: list, add and switch the blocking phrases
     ConstraintRepository.ts        Port: where the blocking phrases are stored
     SyncContacts.ts                Use case: one contact per address in the saved offers
@@ -299,6 +309,7 @@ src/
     ProfileSource.ts               Port: where the profile text comes from
     DraftReviewer.ts               Port: shows a draft and returns the decision
     SearchPage.ts                  Port: a job board search page that yields posts
+    PostPage.ts                    Port: a job board page that shows one post
     PostRepository.ts              Port: where captured posts are stored
     Logger.ts                      Port: where the app reports what it is doing
   infrastructure/                  One folder per external concern
@@ -312,6 +323,8 @@ src/
     linkedin/                      Everything LinkedIn-specific
       LinkedInSearchPage.ts        Playwright implementation of SearchPage: login wall, scrolling, reading post boxes
       linkedInPostBox.ts           Parses a raw post box into a Post (time, counts, links)
+      LinkedInPostPage.ts          Playwright implementation of PostPage: reads a single post's page
+      linkedInPostLink.ts          Checks a link to a post (feed, group, shared or short link)
       linkedInSearchUrl.ts         Builds the LinkedIn search URL
     logging/
       ConsoleLogger.ts             Levelled key=value logs on stderr (LOG_LEVEL)

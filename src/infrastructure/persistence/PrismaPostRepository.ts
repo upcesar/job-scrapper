@@ -17,6 +17,17 @@ export class PrismaPostRepository implements PostRepository {
     });
   }
 
+  async findCopy(post: Post): Promise<StoredPost | null> {
+    const rows = await this.prisma.post.findMany({ orderBy: { id: "asc" } });
+    const copy = rows.find(
+      (row) =>
+        (row.source === post.source && row.externalId === post.externalId) ||
+        row.contentHash === post.contentHash ||
+        isNearDuplicate(row.body, post.body),
+    );
+    return copy ? toStoredPost(copy) : null;
+  }
+
   async reclassify(): Promise<ReclassifySummary> {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.post.findMany({ select: { id: true, body: true } });

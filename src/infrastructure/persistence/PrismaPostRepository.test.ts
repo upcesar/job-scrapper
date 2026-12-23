@@ -222,3 +222,14 @@ test("a post starts unjudged and keeps the AI verdict", async () => {
     assert.equal((await repo.findAllWithIds())[0]?.aiRemote, verdict);
   }
 });
+
+test("findCopy finds the stored copy under another id, and null for a new post", async () => {
+  const { prisma } = await tempDatabase();
+  const posts = new PrismaPostRepository(prisma);
+  const body = "Hiring a .NET developer. Location: Remote. Send your CV to jobs@acme.io";
+  await posts.save(Post.create({ source: "linkedin", externalId: "a", body }));
+
+  assert.equal((await posts.findCopy(Post.create({ source: "linkedin", externalId: "b", body })))?.id, 1);
+  assert.equal((await posts.findCopy(Post.create({ source: "linkedin", externalId: "a", body: "Edited since" })))?.id, 1);
+  assert.equal(await posts.findCopy(Post.create({ source: "linkedin", externalId: "c", body: "Another text" })), null);
+});

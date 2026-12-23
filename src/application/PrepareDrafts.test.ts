@@ -133,6 +133,7 @@ function fakePosts(stored: StoredPost[]) {
     },
     findById: notUsed,
     save: notUsed,
+    findCopy: notUsed,
     search: notUsed,
     findAll: notUsed,
     removeNearDuplicates: notUsed,
@@ -751,3 +752,48 @@ for (const empty of [{ subject: "", body: "" }, { subject: "S", body: "" }, { su
     assert.equal(meta.warnings.length, 1);
   });
 }
+
+test("executeFor drafts from the given post only", async () => {
+  const { prepare, contacts, writer } = run({
+    contacts: [contact(1, "jobs@acme.io", [1, 2]), contact(2, "hr@other.io", [3])],
+    posts: [englishPost(1), englishPost(2), englishPost(3)],
+    replies: [good],
+  });
+
+  assert.deepEqual(await prepare.executeFor(1, 2), { kind: "drafted" });
+
+  assert.equal(writer.prompts.length, 1);
+  assert.ok(writer.prompts[0]?.user.includes("Post 2."));
+  assert.equal(contacts.drafts.length, 1);
+});
+
+test("executeFor skips a repeat without an AI call", async () => {
+  const { prepare, writer } = run({
+    contacts: [contact(1, "jobs@acme.io", [1])],
+    posts: [englishPost(1)],
+    replies: [],
+    history: [earlier(9, "jobs@acme.io", "emailed", 3)],
+  });
+
+  assert.deepEqual(await prepare.executeFor(1, 1), { kind: "repeat", reason: "already e-mailed", otherContactId: 9 });
+  assert.equal(writer.prompts.length, 0);
+});
+
+test("executeFor rejects a blocked post without an AI call", async () => {
+  const { prepare, writer } = run({
+    contacts: [contact(1, "jobs@acme.io", [1])],
+    posts: [englishPost(1, "on site")],
+    replies: [],
+    phrases: ["on site"],
+  });
+
+  assert.equal((await prepare.executeFor(1, 1)).kind, "rejected");
+  assert.equal(writer.prompts.length, 0);
+});
+
+test("executeFor reports the AI's not-remote verdict", async () => {
+  const { prepare, contacts } = run({ contacts: [contact(1, "jobs@acme.io", [1])], posts: [clientPost(1)], replies: [onsite] });
+
+  assert.deepEqual(await prepare.executeFor(1, 1), { kind: "rejected", reason: "judged not remote" });
+  assert.equal(contacts.drafts.length, 0);
+});

@@ -154,3 +154,12 @@ test("logs the summary", async () => {
   const info = log.entries.filter((e) => e.level === "info" && e.message === "Review finished");
   assert.deepEqual(info.map((e) => e.fields), [{ approved: 0, skipped: 1, never: 0, remaining: 0 }]);
 });
+
+test("execute with a contact id reviews only that contact's draft", async () => {
+  const { repo } = fakeRepo([draft(1), draft(2)]);
+  const { reviewer, calls } = fakeReviewer([{ kind: "skip" }]);
+
+  await new ReviewDrafts(repo, reviewer, fakeLogger().logger, () => now).execute(2);
+
+  assert.deepEqual(calls, [{ id: 2, index: 1, total: 1, problem: undefined }]);
+});

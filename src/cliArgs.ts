@@ -21,6 +21,7 @@ export const COMMAND_FLAGS = [
   "--constraints",
   "--constraint-add",
   "--constraint-set",
+  "--direct-link",
 ] as const;
 
 export type CommandFlag = (typeof COMMAND_FLAGS)[number];
@@ -95,6 +96,10 @@ Capture
   pnpm start                               capture posts for ".NET contracts"
   pnpm start "<keywords>"                  capture posts for other keywords
   pnpm start --headed ["<keywords>"]       same, in a visible window (needed to sign in)
+
+One post
+  pnpm start -- --direct-link "<post link>"  read, draft, review and send the CV for one post (need .env)
+                                           add --headed to sign in
 
 Stored posts
   pnpm start --saved-data                  list every saved job offer
