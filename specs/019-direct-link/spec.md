@@ -1,6 +1,6 @@
 # 019 – Apply to one post from its link
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-12-21
 - **Builds on:** [009](../009-ai-drafts/spec.md) (drafts and review), [010](../010-sending/spec.md) (sending), [015](../015-no-repeat-outreach/spec.md) (no repeat outreach), [017](../017-remote-only-tailored-drafts/spec.md) (remote-only)
 
@@ -51,12 +51,12 @@ A post the user finds on their own can only reach the app through a keyword sear
 A was chosen because the e-mail must be tracked like any other, and running one link must not send anything else.
 
 ## Acceptance criteria
-- [ ] A real post link goes from reading to a sent e-mail after approval.
-- [ ] Other drafts and pending e-mails are unchanged after a direct-link run.
-- [ ] Skip, block and quit at review send nothing.
-- [ ] Each row of the FR-8 table behaves as written, and no run creates a second e-mail for a contact.
-- [ ] Posts rejected by a rule are not sent to the AI, except where the AI itself is the judge of remote work.
-- [ ] `pnpm test` and `pnpm typecheck` pass.
+- [ ] A real post link goes from reading to a sent e-mail after approval. (Reading, drafting and review were run on a real link with sending disabled; a real send has not been run.)
+- [x] Other drafts and pending e-mails are unchanged after a direct-link run.
+- [x] Skip, block and quit at review send nothing.
+- [x] Each row of the FR-8 table behaves as written, and no run creates a second e-mail for a contact.
+- [x] Posts rejected by a rule are not sent to the AI, except where the AI itself is the judge of remote work.
+- [x] `pnpm test` and `pnpm typecheck` pass.
 
 ## Out of scope
 - Links to anything but a single LinkedIn post, such as job listings, articles or profiles.
